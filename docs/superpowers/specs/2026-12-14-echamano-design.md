@@ -1,4 +1,4 @@
-# Echamano — diseño corto
+# ManoDesk (nombre provisional; antes Echamano) — diseño corto
 
 ## Intención
 Soporte remoto sencillo para Windows, sin Electron, que funcione bien. Sustituye a HelpTunnel
@@ -27,8 +27,8 @@ Que haga falta un servidor propio; que pese como Electron; perder la seguridad d
 
 ## Cómo se construye
 - `src/` web (HTML/CSS/JS) tomado de `Puente/src/renderer`, recortado a v1; PeerJS empaquetado local.
-- Captura: `getDisplayMedia` (WebView2 muestra el selector de Windows: sirve de consentimiento).
-  Riesgo principal: se valida primero con una prueba (paso 1 del plan).
+- Captura: `getDisplayMedia` con selección automática de pantalla completa (como RustDesk: sin selector de Windows; el consentimiento es el aviso «Permitir»).
+  Validado el 2026-12-15 con dos copias en el mismo equipo (imagen, ratón, chat, permisos).
 - `src-tauri/`: comandos `get_config`, `set_config` (JSON en AppData, misma validación que
   `Puente/src/main.js`) y `send_input` (SendInput, portado de `Puente/src/input-win.js`).
 - Señalización: red pública de PeerJS + STUN públicos, como hoy.
