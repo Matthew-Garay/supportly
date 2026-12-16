@@ -2,7 +2,7 @@
 /* global Peer */
 
 // Nombre y red en un solo sitio: cambiar el nombre de la app = cambiar estas dos líneas (y tauri.conf.json).
-const APP = { name: 'ManoDesk', prefix: 'manodesk-v1-' };
+const APP = { name: 'RayoDesk', prefix: 'rayodesk-v1-' };
 const PROTOCOL = 1;
 const PASS_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'; // sin 0/o, 1/l/i
 

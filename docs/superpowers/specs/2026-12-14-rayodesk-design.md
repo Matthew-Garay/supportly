@@ -1,9 +1,9 @@
-# ManoDesk (nombre provisional; antes Echamano) — diseño corto
+# RayoDesk — diseño corto
 
 ## Intención
 Soporte remoto sencillo para Windows, sin Electron, que funcione bien. Sustituye a HelpTunnel
 (`C:\Matthew Garay Proyectos\Puente`, Electron), que queda intacto como respaldo.
-Nombre: "Echamano" (de "echar una mano"); sin uso encontrado en web ni GitHub (2026-12-14).
+Nombre: "RayoDesk" (elegido el 2026-12-15; antes Echamano y ManoDesk). Sin uso encontrado en web ni GitHub; falta revisar marca (IMPI) y dominio.
 
 ## Objetivos (v1)
 - Código de 9 dígitos + contraseña de 6 caracteres.

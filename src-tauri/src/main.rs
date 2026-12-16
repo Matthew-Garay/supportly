@@ -18,8 +18,8 @@ struct Config {
 
 fn config_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     let mut dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    // Segundo perfil en el mismo equipo, para probar dos copias a la vez: MANODESK_PROFILE=b
-    if let Ok(p) = std::env::var("MANODESK_PROFILE") {
+    // Segundo perfil en el mismo equipo, para probar dos copias a la vez: RAYODESK_PROFILE=b
+    if let Ok(p) = std::env::var("RAYODESK_PROFILE") {
         if !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric()) {
             dir.push(p);
         }
@@ -139,22 +139,25 @@ fn main() {
     tauri::Builder::default()
         .manage(Mutex::new(Input::default()))
         .setup(|app| {
-            // Como RustDesk: al aceptar se comparte la pantalla completa sin el selector de Windows
-            // (el consentimiento es el aviso «Permitir» de la app). Los tres primeros son los que Tauri pone por defecto.
-            // shortcut: con varios monitores se comparte el que Windows liste primero; elegir monitor sería la mejora.
+            // Como RustDesk: al aceptar se comparte la pantalla principal sin el selector de Windows
+            // (el consentimiento es el aviso «Permitir» de la app). --disable-features es lo que Tauri pone por defecto.
+            // --use-fake-ui-for-media-stream elige la pantalla principal sin preguntar (--auto-select-desktop-capture-source
+            // dejó de funcionar con WebView2 159). La página solo carga código propio (CSP) y nunca pide cámara ni micrófono.
+            // shortcut: depende de una opción del motor web; si una actualización la quita, vuelve a salir el selector
+            // de Windows (la sesión sigue funcionando). Mejora: captura nativa en Rust, que además permitiría elegir monitor.
             #[allow(unused_mut)]
             let mut args = String::from(
-                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --auto-select-desktop-capture-source=\"Entire screen\"",
+                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --use-fake-ui-for-media-stream",
             );
             // Solo en desarrollo: puerto de depuración para las pruebas automáticas.
             #[cfg(debug_assertions)]
-            if let Ok(port) = std::env::var("MANODESK_DEBUG_PORT") {
+            if let Ok(port) = std::env::var("RAYODESK_DEBUG_PORT") {
                 if port.parse::<u16>().is_ok() {
                     args.push_str(&format!(" --remote-debugging-port={port}"));
                 }
             }
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
-                .title("ManoDesk")
+                .title("RayoDesk")
                 .inner_size(980.0, 620.0)
                 .min_inner_size(380.0, 520.0)
                 .center()
