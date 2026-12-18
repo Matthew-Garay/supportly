@@ -165,3 +165,10 @@ dialog p { color: var(--muted); margin: .6rem 0 1rem; }
   .home { grid-template-columns: 1fr; height: auto; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- Modo administrador y archivos ---------- */
+.admin { margin-top: 1.4rem; display: flex; align-items: center; gap: .8rem; font-size: .88rem; color: rgba(255,255,255,.75); }
+.admin p { max-width: 17rem; }
+#admin-on::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--signal); }
+.check + .check { margin-top: .5rem; }
+.chat-log .sys button { margin-left: .4rem; padding: .15rem .5rem; border: 1.5px solid var(--line); font-size: .85rem; }

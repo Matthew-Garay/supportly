@@ -26,6 +26,12 @@
 
     <button type="button" class="copy" id="btn-copy">Copiar código y contraseña</button>
 
+    <div class="admin" id="admin-off">
+      <button type="button" class="ghost" id="btn-admin">Abrir como administrador</button>
+      <p>Así el técnico podrá usar programas que piden permisos de Windows.</p>
+    </div>
+    <p class="admin" id="admin-on" hidden>Modo administrador activo</p>
+
     <p class="net" role="status"><span class="dot" id="net-dot" data-state="wait"></span><span id="net-text">Conectando con la red…</span></p>
   </section>
 
@@ -65,6 +71,11 @@
     <span class="track" aria-hidden="true"></span>
     <span id="hp-control-text">Puede usar tu ratón y teclado</span>
   </label>
+  <label class="switch">
+    <input type="checkbox" id="hp-files">
+    <span class="track" aria-hidden="true"></span>
+    <span id="hp-files-text">Puede enviarte archivos</span>
+  </label>
   <section class="chat" aria-label="Chat">
     <ul class="chat-log" id="host-chat-log" aria-live="polite"></ul>
     <form class="chat-form" data-chat>
@@ -92,6 +103,8 @@
           <button type="button" data-combo="AltLeft,Tab">Cambiar ventana (Alt + Tab)</button>
         </div>
       </div>
+      <button type="button" id="btn-file">Enviar archivo</button>
+      <input type="file" id="file-input" hidden>
       <button type="button" id="btn-chat" aria-pressed="false">Chat <span class="badge" id="chat-badge" hidden aria-label="mensaje nuevo"></span></button>
       <button type="button" id="btn-full" aria-pressed="false">Pantalla completa</button>
       <button type="button" class="end" id="btn-end">Desconectar</button>
@@ -116,6 +129,7 @@
   <h2 id="req-title"><span id="req-name"></span> quiere conectarse a tu equipo</h2>
   <p>Al pulsar Permitir verá tu pantalla. Puedes terminar la sesión cuando quieras.</p>
   <label class="check"><input type="checkbox" id="req-control" checked> Permitir que use mi ratón y teclado</label>
+  <label class="check"><input type="checkbox" id="req-files" checked> Permitir que me envíe archivos</label>
   <div class="dlg-actions">
     <button type="button" class="ghost dark" id="req-reject">Rechazar</button>
     <button type="button" class="primary" id="req-accept">Permitir</button>

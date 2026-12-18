@@ -158,6 +158,7 @@ function handleIncoming(conn) {
       return;
     }
     session.control = $('#req-control').checked;
+    session.allowFiles = $('#req-files').checked;
     startHostSession(conn, name);
   });
 
@@ -181,6 +182,7 @@ function askPermission(name) {
   return new Promise((resolve) => {
     $('#req-name').textContent = name;
     $('#req-control').checked = true;
+    $('#req-files').checked = true;
     let left = 30;
     $('#req-count').textContent = left;
     requestResolve = resolve;
@@ -220,11 +222,11 @@ async function startHostSession(conn, name) {
   // Si la persona deja de compartir desde Windows, la sesión termina.
   track.addEventListener('ended', () => endSession('Dejaste de compartir la pantalla.'));
 
-  Object.assign(session, { accepted: true, stream, size: { width, height } });
+  Object.assign(session, { accepted: true, stream, size: { width, height }, files: new Map() });
   if (session.control) await invoke('start_input', session.size);
 
   conn.on('data', onHostData);
-  conn.send({ t: 'accepted', v: PROTOCOL, name: config.name, control: session.control });
+  conn.send({ t: 'accepted', v: PROTOCOL, name: config.name, control: session.control, files: session.allowFiles });
 
   const call = peer.call(conn.peer, stream, { metadata: { session: true } });
   session.call = call;
@@ -274,19 +276,74 @@ function onHostData(msg) {
   if (msg.t === 'in') { if (session.control && msg.e && typeof msg.e === 'object') invoke('send_input', { ev: msg.e }).catch(() => {}); }
   else if (msg.t === 'chat') { addChat('#host-chat-log', 'them', String(msg.text || '').slice(0, 1000)); invoke('attention'); }
   else if (msg.t === 'bye') endSession('La otra persona terminó la sesión.');
+  else if (typeof msg.t === 'string' && msg.t.startsWith('file-')) onFileData(msg);
 }
 
+// ---------- archivos que envía el técnico ----------
+const MAX_FILE = 300 * 1024 * 1024;
+const CHUNK = 64 * 1024;
+function onFileData(msg) {
+  const s = session;
+  if (msg.t === 'file-start') {
+    if (!s.allowFiles) { s.conn.send({ t: 'file-done', id: msg.id, ok: false, blocked: true }); return; }
+    if (typeof msg.size === 'number' && msg.size >= 0 && msg.size <= MAX_FILE && s.files.size < 4) {
+      s.files.set(msg.id, { name: String(msg.name || 'archivo').slice(0, 200), size: msg.size, parts: [], got: 0 });
+    } else s.conn.send({ t: 'file-done', id: msg.id, ok: false });
+  } else if (msg.t === 'file-chunk') {
+    const f = s.files.get(msg.id);
+    if (!f || !msg.data) return;
+    const buf = msg.data instanceof ArrayBuffer ? new Uint8Array(msg.data) : new Uint8Array(msg.data.buffer || msg.data);
+    f.parts.push(buf);
+    f.got += buf.byteLength;
+    if (f.got > f.size) s.files.delete(msg.id); // más de lo anunciado: se descarta
+  } else if (msg.t === 'file-end') {
+    const f = s.files.get(msg.id);
+    s.files.delete(msg.id);
+    if (f && f.got === f.size && s.allowFiles) saveReceived(s, f, msg.id);
+    else s.conn.send({ t: 'file-done', id: msg.id, ok: false });
+  }
+}
+async function saveReceived(s, f, id) {
+  const all = new Uint8Array(f.got);
+  let off = 0;
+  for (const p of f.parts) { all.set(p, off); off += p.byteLength; }
+  try {
+    await window.__TAURI__.core.invoke('save_file', all, { headers: { 'x-name': encodeURIComponent(f.name) } });
+    const li = addChat('#host-chat-log', 'sys', `Recibiste «${f.name}» en Descargas\\RayoDesk.`);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = 'Abrir carpeta';
+    b.addEventListener('click', () => invoke('open_downloads'));
+    li.append(b);
+    if (s.conn.open) s.conn.send({ t: 'file-done', id, ok: true });
+  } catch (e) {
+    console.warn('save_file', e);
+    if (s.conn.open) s.conn.send({ t: 'file-done', id, ok: false });
+  }
+}
+
+function sendPerms() {
+  session.conn.send({ t: 'perm', control: session.control, files: session.allowFiles });
+  updateControlUI();
+}
 function updateControlUI() {
   const on = !!(session && session.control);
   $('#hp-control').checked = on;
   $('#hp-control-text').textContent = on ? 'Puede usar tu ratón y teclado' : 'Solo puede mirar';
+  $('#hp-files').checked = !!(session && session.allowFiles);
+  $('#hp-files-text').textContent = session && session.allowFiles ? 'Puede enviarte archivos' : 'No puede enviarte archivos';
 }
 $('#hp-control').addEventListener('change', async (e) => {
   if (!session || session.role !== 'host') return;
   session.control = e.target.checked;
   if (session.control) await invoke('start_input', session.size); else await invoke('stop_input');
-  session.conn.send({ t: 'perm', control: session.control });
-  updateControlUI();
+  sendPerms();
+});
+$('#hp-files').addEventListener('change', (e) => {
+  if (!session || session.role !== 'host') return;
+  session.allowFiles = e.target.checked;
+  if (!session.allowFiles) session.files.clear(); // lo que estaba llegando se descarta
+  sendPerms();
 });
 $('#btn-host-end').addEventListener('click', () => endSession());
 
@@ -372,7 +429,9 @@ function onTechData(conn, msg) {
     if (msg.reason === 'pass') passInput.setAttribute('aria-invalid', 'true');
   } else if (msg.t === 'accepted' && !session.accepted) {
     clearTimeout(connectTimeout);
-    Object.assign(session, { accepted: true, name: String(msg.name || 'Equipo').slice(0, 40), control: msg.control !== false });
+    Object.assign(session, {
+      accepted: true, name: String(msg.name || 'Equipo').slice(0, 40), control: msg.control !== false, files: msg.files === true, pending: new Map(),
+    });
     enterTechSession();
     // La imagen pudo llegar antes que este mensaje.
     if (session.earlyCall) { const c = session.earlyCall; session.earlyCall = null; handleIncomingCall(c); }
@@ -382,8 +441,16 @@ function onTechData(conn, msg) {
   } else if (msg.t === 'perm') {
     const had = session.control;
     session.control = !!msg.control;
+    session.files = !!msg.files;
     applyTechPerms();
     if (had && !session.control) toast('La otra persona quitó el control del ratón y teclado.');
+  } else if (msg.t === 'file-done') {
+    const name = session.pending.get(msg.id);
+    if (name === undefined) return;
+    session.pending.delete(msg.id);
+    addChat('#sess-chat-log', 'sys', msg.ok ? `«${name}» llegó a Descargas\\RayoDesk del otro equipo.`
+      : msg.blocked ? `La otra persona no permite recibir archivos. «${name}» no se envió.`
+        : `No se pudo guardar «${name}» en el otro equipo.`);
   } else if (msg.t === 'bye') endSession('La otra persona terminó la sesión.');
 }
 
@@ -402,6 +469,36 @@ function applyTechPerms() {
   $('#control-note').hidden = session.control;
   video.classList.toggle('no-control', !session.control);
   $('#btn-keys').disabled = !session.control;
+  $('#btn-file').disabled = !session.files;
+  $('#btn-file').title = session.files ? '' : 'La otra persona no permite recibir archivos';
+}
+
+$('#btn-file').addEventListener('click', () => $('#file-input').click());
+$('#file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file || !session || session.role !== 'tech' || !session.accepted) return;
+  if (file.size > MAX_FILE) { toast('El archivo pesa más de 300 MB.', 'error'); return; }
+  sendFile(file);
+});
+
+async function sendFile(file) {
+  const s = session;
+  const conn = s.conn;
+  const id = Math.random().toString(36).slice(2, 10);
+  s.pending.set(id, file.name);
+  if ($('#sess-chat').hidden) toggleChat(true);
+  const li = addChat('#sess-chat-log', 'sys', `Enviando «${file.name}»… 0 %`);
+  conn.send({ t: 'file-start', id, name: file.name, size: file.size });
+  const dc = conn.dataChannel;
+  for (let off = 0; off < file.size; off += CHUNK) {
+    if (session !== s || !conn.open) return;
+    while (dc && dc.bufferedAmount > 4 * 1024 * 1024) await new Promise((r) => setTimeout(r, 30));
+    conn.send({ t: 'file-chunk', id, data: await file.slice(off, off + CHUNK).arrayBuffer() });
+    li.textContent = `Enviando «${file.name}»… ${Math.min(100, Math.floor(((off + CHUNK) / file.size) * 100))} %`;
+  }
+  conn.send({ t: 'file-end', id });
+  li.textContent = `«${file.name}» enviado. Esperando confirmación…`;
 }
 
 function enterTechSession() {
@@ -561,6 +658,7 @@ function addChat(sel, who, text) {
   const log = $(sel);
   log.append(li);
   log.scrollTop = log.scrollHeight;
+  return li;
 }
 document.querySelectorAll('form[data-chat]').forEach((form) => {
   form.addEventListener('submit', (e) => {
@@ -608,6 +706,9 @@ async function endSession(reason) {
 window.addEventListener('beforeunload', () => { try { if (session && session.conn.open) session.conn.send({ t: 'bye' }); } catch { /* nada */ } });
 
 // ---------------------------------------------------------------- inicio
+$('#btn-admin').addEventListener('click', async () => {
+  try { await invoke('relaunch_admin'); } catch (e) { toast(String(e), 'error'); }
+});
 $('#btn-new-pass').addEventListener('click', () => { password = genPassword(); renderIdentity(); toast('Contraseña cambiada.'); });
 $('#btn-copy').addEventListener('click', async () => {
   await navigator.clipboard.writeText(`Código de ${APP.name}: ${formatId(config.id)}\nContraseña: ${password}`);
@@ -630,6 +731,9 @@ $('.me').addEventListener('toggle', () => { $('#set-name').value = config.name; 
   if (!/^\d{9}$/.test(config.id)) config = await invoke('save_config', { config: { ...config, id: genId() } });
   password = genPassword();
   renderIdentity();
+  const admin = await invoke('is_admin');
+  $('#admin-off').hidden = admin;
+  $('#admin-on').hidden = !admin;
   setView('home');
   connectNetwork();
 }());

@@ -98,6 +98,27 @@ pub fn to_pixel(r: Rect, x: f64, y: f64) -> (f64, f64) {
     (r.x + clamp01(x) * (r.w - 1.0), r.y + clamp01(y) * (r.h - 1.0))
 }
 
+/// Qué zona del escritorio corresponde a una captura de `w`×`h` píxeles: el monitor de ese tamaño
+/// (primero el principal) o, si la captura es el escritorio entero con varios monitores, la unión de todos.
+pub fn pick_rect(monitors: &[Rect], primary: Option<Rect>, w: f64, h: f64) -> Option<Rect> {
+    let fits = |r: &Rect| (r.w - w).abs() < 2.0 && (r.h - h).abs() < 2.0;
+    if let Some(p) = primary.filter(fits) {
+        return Some(p);
+    }
+    if let Some(m) = monitors.iter().find(|m| fits(m)) {
+        return Some(*m);
+    }
+    let x0 = monitors.iter().map(|m| m.x).fold(f64::INFINITY, f64::min);
+    let y0 = monitors.iter().map(|m| m.y).fold(f64::INFINITY, f64::min);
+    let x1 = monitors.iter().map(|m| m.x + m.w).fold(f64::NEG_INFINITY, f64::max);
+    let y1 = monitors.iter().map(|m| m.y + m.h).fold(f64::NEG_INFINITY, f64::max);
+    let all = Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    if monitors.len() > 1 && fits(&all) {
+        return Some(all);
+    }
+    primary.or_else(|| monitors.first().copied())
+}
+
 /// Píxel físico -> coordenada absoluta 0..65535 del escritorio virtual (origen v, tamaño vs).
 pub fn to_absolute(p: f64, v: f64, vs: f64) -> i32 {
     (((p - v) * 65535.0) / (vs - 1.0).max(1.0)).round() as i32
@@ -256,6 +277,20 @@ mod tests {
         assert_eq!(to_pixel(r, 7.0, f64::NAN), (3839.0, 0.0)); // valores fuera de rango se recortan
         assert_eq!(to_absolute(0.0, 0.0, 3840.0), 0);
         assert_eq!(to_absolute(3839.0, 0.0, 3840.0), 65535);
+    }
+
+    #[test]
+    fn picks_shared_area() {
+        let a = Rect { x: 0.0, y: 0.0, w: 1920.0, h: 1080.0 };
+        let b = Rect { x: -1280.0, y: 100.0, w: 1280.0, h: 1024.0 }; // segundo monitor a la izquierda, más abajo
+        let mons = [a, b];
+        assert_eq!(pick_rect(&mons, Some(a), 1920.0, 1080.0), Some(a));
+        assert_eq!(pick_rect(&mons, Some(a), 1280.0, 1024.0), Some(b));
+        // Escritorio entero: de x=-1280 a 1920 (3200) y de y=0 a 1124.
+        assert_eq!(pick_rect(&mons, Some(a), 3200.0, 1124.0), Some(Rect { x: -1280.0, y: 0.0, w: 3200.0, h: 1124.0 }));
+        // Tamaño desconocido (p. ej. captura reducida): el principal.
+        assert_eq!(pick_rect(&mons, Some(a), 800.0, 600.0), Some(a));
+        assert_eq!(pick_rect(&[], None, 800.0, 600.0), None);
     }
 
     #[test]
