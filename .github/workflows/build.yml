@@ -31,10 +31,10 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist-ci | Out-Null
-          Copy-Item src-tauri/target/release/puentia.exe dist-ci/Puentia-portable.exe
-          Copy-Item (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) dist-ci/Puentia-Instalador.exe
+          Copy-Item src-tauri/target/release/supportly.exe dist-ci/Supportly-portable.exe
+          Copy-Item (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) dist-ci/Supportly-Instalador.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: Puentia-Windows
+          name: Supportly-Windows
           path: dist-ci/*
           if-no-files-found: error

@@ -22,8 +22,8 @@ struct Config {
 
 fn config_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     let mut dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    // Segundo perfil en el mismo equipo, para probar dos copias a la vez: PUENTIA_PROFILE=b
-    if let Ok(p) = std::env::var("PUENTIA_PROFILE") {
+    // Segundo perfil en el mismo equipo, para probar dos copias a la vez: SUPPORTLY_PROFILE=b
+    if let Ok(p) = std::env::var("SUPPORTLY_PROFILE") {
         if !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric()) {
             dir.push(p);
         }
@@ -215,7 +215,7 @@ fn relaunch_admin(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 fn downloads_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    Ok(app.path().download_dir().map_err(|e| e.to_string())?.join("Puentia"))
+    Ok(app.path().download_dir().map_err(|e| e.to_string())?.join("Supportly"))
 }
 
 /// Nombre de archivo seguro en Windows: sin rutas, caracteres prohibidos ni nombres reservados.
@@ -241,7 +241,7 @@ fn safe_name(name: &str) -> String {
     s
 }
 
-/// Guarda un archivo recibido en Descargas\Puentia sin pisar otro. Cuerpo = bytes; nombre en la cabecera x-name.
+/// Guarda un archivo recibido en Descargas\Supportly sin pisar otro. Cuerpo = bytes; nombre en la cabecera x-name.
 #[tauri::command]
 fn save_file(app: tauri::AppHandle, state: State<Mutex<Input>>, request: tauri::ipc::Request) -> Result<String, String> {
     // El permiso de archivos lo decide Rust, no la ventana.
@@ -313,13 +313,13 @@ fn main() {
             }
             // Solo en desarrollo: puerto de depuración para las pruebas automáticas.
             #[cfg(debug_assertions)]
-            if let Ok(port) = std::env::var("PUENTIA_DEBUG_PORT") {
+            if let Ok(port) = std::env::var("SUPPORTLY_DEBUG_PORT") {
                 if port.parse::<u16>().is_ok() {
                     args.push_str(&format!(" --remote-debugging-port={port}"));
                 }
             }
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
-                .title("Puentia")
+                .title("Supportly")
                 .inner_size(980.0, 620.0)
                 .min_inner_size(380.0, 520.0)
                 .center()

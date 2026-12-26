@@ -1,6 +1,6 @@
 // Prueba de extremo a extremo en Windows: abre dos copias (debug) y una ayuda a la otra.
-// Uso: cargo build (en src-tauri) y luego: node tools/e2e.mjs src-tauri/target/debug/puentia.exe <carpeta-capturas>
-// Mueve el cursor real del equipo y deja/borra un archivo en Descargas\Puentia.
+// Uso: cargo build (en src-tauri) y luego: node tools/e2e.mjs src-tauri/target/debug/supportly.exe <carpeta-capturas>
+// Mueve el cursor real del equipo y deja/borra un archivo en Descargas\Supportly.
 // Prueba de extremo a extremo: dos copias de la app en este equipo, B (técnico) controla a A (cliente).
 // Uso: node e2e.mjs <exe> <carpeta-salida> [flags-extra-de-webview2]
 import { spawn, execSync } from 'node:child_process';
@@ -13,9 +13,9 @@ const procs = [];
 function lanzar(perfil, port) {
   const env = {
     ...process.env,
-    PUENTIA_PROFILE: perfil,
-    WEBVIEW2_USER_DATA_FOLDER: path.join(os.tmpdir(), `puentia-wv-${perfil}`),
-    PUENTIA_DEBUG_PORT: String(port),
+    SUPPORTLY_PROFILE: perfil,
+    WEBVIEW2_USER_DATA_FOLDER: path.join(os.tmpdir(), `supportly-wv-${perfil}`),
+    SUPPORTLY_DEBUG_PORT: String(port),
   };
   const p = spawn(exe, [], { env, stdio: 'ignore' });
   procs.push(p);
@@ -84,7 +84,7 @@ try {
   console.log('chat en A:', await A.eval(`[...document.querySelectorAll('#host-chat-log li')].map(l=>l.className+':'+l.textContent).join(' | ')`));
 
   // Archivos: uno con acento y 200 KB (varios trozos) debe llegar idéntico a Descargas\RayoDesk.
-  const dl = path.join(os.homedir(), 'Downloads', 'Puentia');
+  const dl = path.join(os.homedir(), 'Downloads', 'Supportly');
   const nombre = `prueba-ñ-${Date.now()}.bin`;
   console.log('sendFile:', await B.eval(`(() => { const a = new Uint8Array(200000); for (let i = 0; i < a.length; i++) a[i] = i % 251; return Promise.race([sendFile(new File([a], '${nombre}')).then(() => 'terminó', (e) => 'ERROR ' + e), new Promise((r) => setTimeout(() => r('sigue en curso'), 4000))]); })()`));
   for (let i = 0; i < 40 && !(await B.eval(`document.querySelector('#sess-chat-log').textContent.includes('llegó')`)); i++) await sleep(250);

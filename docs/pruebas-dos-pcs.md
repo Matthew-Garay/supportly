@@ -34,7 +34,7 @@ Anota en cada punto: ✅, ❌ (con lo que pasó) o "no aplica".
 22. T mantiene pulsada una tecla (p. ej. Shift) y C termina la sesión: en C no queda la tecla pegada.
 
 ## 5. Archivos
-23. T envía una foto y un archivo de ~100 MB: llegan a `Descargas\Puentia` de C y se abren bien.
+23. T envía una foto y un archivo de ~100 MB: llegan a `Descargas\Supportly` de C y se abren bien.
 24. C quita "Puede enviarte archivos": el botón de T se desactiva y un envío se rechaza.
 25. Un archivo con nombre raro (`informe:final?.txt`) llega con los caracteres prohibidos cambiados por `_`.
 
@@ -48,7 +48,7 @@ Anota en cada punto: ✅, ❌ (con lo que pasó) o "no aplica".
 30. C pulsa "Terminar sesión": T vuelve al inicio con aviso. La contraseña de C es nueva.
 31. T pulsa "Desconectar": C vuelve al inicio.
 32. Se desconecta el internet de C a mitad de sesión: los dos salen de la sesión en menos de 1 minuto.
-33. C cierra la ventana de Puentia durante una sesión: T sale de la sesión.
+33. C cierra la ventana de Supportly durante una sesión: T sale de la sesión.
 
 ## 8. Instalación
 34. El instalador funciona en un Windows 10 y en un Windows 11 sin nada instalado.
