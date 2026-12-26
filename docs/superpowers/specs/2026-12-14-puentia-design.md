@@ -1,4 +1,4 @@
-# Supportly — diseño corto (fase 1 de CLAUDE.md)
+# Puentia — diseño corto (fase 1 de CLAUDE.md)
 
 ## Intención
 Soporte remoto sencillo para Windows, sin Electron, que funcione bien. Sustituye a HelpTunnel

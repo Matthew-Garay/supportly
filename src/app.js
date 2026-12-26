@@ -2,7 +2,7 @@
 /* global Peer, NETWORK */
 
 // Nombre y red en un solo sitio: cambiar el nombre de la app = cambiar estas dos líneas (y tauri.conf.json).
-const APP = { name: 'Supportly', prefix: 'supportly-v1-' };
+const APP = { name: 'Puentia', prefix: 'puentia-v1-' };
 const PROTOCOL = 2; // 2: SPAKE2 + huellas DTLS
 const PASS_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'; // sin 0/o, 1/l/i
 
@@ -391,7 +391,7 @@ async function saveReceived(s, f, id) {
   for (const p of f.parts) { all.set(p, off); off += p.byteLength; }
   try {
     await window.__TAURI__.core.invoke('save_file', all, { headers: { 'x-name': encodeURIComponent(f.name) } });
-    const li = addChat('#host-chat-log', 'sys', `Recibiste «${f.name}» en Descargas\\Supportly.`);
+    const li = addChat('#host-chat-log', 'sys', `Recibiste «${f.name}» en Descargas\\Puentia.`);
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = 'Abrir carpeta';
@@ -517,7 +517,7 @@ const DENIED = {
   locked: 'Demasiados intentos fallidos. Ese equipo no acepta conexiones durante 5 minutos.',
   capture: 'La otra persona no compartió su pantalla.',
   timeout: 'La conexión tardó demasiado. Inténtalo de nuevo.',
-  version: 'El otro equipo tiene otra versión de Supportly. Actualizad los dos a la última.',
+  version: 'El otro equipo tiene otra versión de Puentia. Actualizad los dos a la última.',
   protocol: 'El otro equipo respondió algo inesperado.',
 };
 const MITM = 'No se pudo verificar al otro equipo: alguien podría estar interceptando la conexión. Inténtalo de nuevo.';
@@ -568,7 +568,7 @@ async function onTechData(conn, msg) {
     const name = session.pending.get(msg.id);
     if (name === undefined) return;
     session.pending.delete(msg.id);
-    addChat('#sess-chat-log', 'sys', msg.ok ? `«${name}» llegó a Descargas\\Supportly del otro equipo.`
+    addChat('#sess-chat-log', 'sys', msg.ok ? `«${name}» llegó a Descargas\\Puentia del otro equipo.`
       : msg.blocked ? `La otra persona no permite recibir archivos. «${name}» no se envió.`
         : `No se pudo guardar «${name}» en el otro equipo.`);
   } else if (msg.t === 'bye') endSession('La otra persona terminó la sesión.');

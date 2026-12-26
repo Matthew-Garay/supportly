@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Supportly",
+  "productName": "Puentia",
   "version": "0.1.0",
-  "identifier": "app.supportly.soporte",
+  "identifier": "app.puentia.soporte",
   "build": {
     "frontendDist": "../src"
   },

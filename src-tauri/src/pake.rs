@@ -9,8 +9,8 @@ use hmac::{Hmac, Mac};
 use sha2::Sha256;
 use spake2::{Ed25519Group, Identity, Password, Spake2};
 
-const ID_TECH: &[u8] = b"supportly-v1-tech";
-const ID_HOST: &[u8] = b"supportly-v1-host";
+const ID_TECH: &[u8] = b"puentia-v1-tech";
+const ID_HOST: &[u8] = b"puentia-v1-host";
 const LABELS: [&str; 4] = ["tech-data", "host-data", "tech-media", "host-media"];
 
 #[derive(Default)]

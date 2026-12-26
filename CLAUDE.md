@@ -1,4 +1,4 @@
-# Supportly — reglas del proyecto
+# Puentia — reglas del proyecto
 
 App de soporte remoto tipo TeamViewer, gratuita y de código abierto (MIT).
 

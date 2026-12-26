@@ -1,4 +1,4 @@
-# Supportly
+# Puentia
 
 Soporte remoto para Windows, gratuito y de código abierto (MIT). Una persona dicta un código y una
 contraseña; la otra los escribe y, si la primera acepta, ve y controla su pantalla.
@@ -8,7 +8,7 @@ Sin cuentas, sin servidor propio, sin abrir puertos y sin telemetría. Instalado
 ## Usarlo
 
 **Quien recibe ayuda**
-1. Abre Supportly y dicta su **código** (9 números) y su **contraseña** (6 caracteres), o pulsa
+1. Abre Puentia y dicta su **código** (9 números) y su **contraseña** (6 caracteres), o pulsa
    *Copiar código y contraseña*.
 2. Cuando alguien se conecta, aparece un aviso con el nombre de quien llama y una advertencia contra
    estafas. Elige si permite ratón y teclado y si permite recibir archivos, y pulsa **Permitir**
@@ -19,7 +19,7 @@ Sin cuentas, sin servidor propio, sin abrir puertos y sin telemetría. Instalado
 **Quien ayuda**
 1. Escribe código y contraseña y pulsa **Conectar**.
 2. Ve la pantalla y la controla. Barra superior: *Atajos* (Administrador de tareas, Win+R…),
-   *Enviar archivo* (hasta 300 MB, llegan a `Descargas\Supportly`), *Chat*, *Pantalla completa*
+   *Enviar archivo* (hasta 300 MB, llegan a `Descargas\Puentia`), *Chat*, *Pantalla completa*
    y *Desconectar*.
 
 ## Seguridad
@@ -69,8 +69,8 @@ Requisitos: Rust estable, Node.js 20+, y en Windows las Build Tools de Visual St
 ```
 npm ci
 npm test              # pruebas de Rust (SPAKE2, permisos, teclado, monitores, nombres de archivo)
-npx tauri build       # src-tauri/target/release/supportly.exe y el instalador en bundle/nsis
-node tools/e2e.mjs src-tauri/target/debug/supportly.exe capturas   # prueba completa con dos ventanas (tras cargo build)
+npx tauri build       # src-tauri/target/release/puentia.exe y el instalador en bundle/nsis
+node tools/e2e.mjs src-tauri/target/debug/puentia.exe capturas   # prueba completa con dos ventanas (tras cargo build)
 ```
 
 GitHub Actions compila en cada envío a `main` y publica como artefactos el instalador y la versión

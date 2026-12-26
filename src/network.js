@@ -1,5 +1,5 @@
 'use strict';
-// Configuración de red de Supportly: el ÚNICO archivo que hay que tocar para cambiar servidores.
+// Configuración de red de Puentia: el ÚNICO archivo que hay que tocar para cambiar servidores.
 // - peer: servidor de señalización PeerJS (solo presenta a los dos equipos; no ve la imagen ni la
 //   contraseña, y si intentara meterse en medio, la comprobación SPAKE2 + DTLS corta la sesión).
 // - iceServers: STUN para descubrir la dirección pública y, opcionalmente, TURN para retransmitir
