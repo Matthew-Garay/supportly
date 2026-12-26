@@ -8,118 +8,165 @@
 </head>
 <body data-view="home">
 
+<!-- Iconos: un solo sprite, sin cargar nada de internet -->
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.6-4.5L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.6 4.5L21 15"/><path d="M21 20v-5h-5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6M9 14l3-3 3 3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-end" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+</svg>
+
 <!-- ============ INICIO ============ -->
-<main id="view-home" class="home">
-  <section class="give" aria-labelledby="give-title">
-    <h1 class="brand"><span class="app-name">Supportly</span></h1>
-    <h2 id="give-title">Recibir ayuda</h2>
+<div id="view-home" class="home">
+  <aside class="mine" aria-labelledby="give-title">
+    <p class="brand"><span class="logo" aria-hidden="true"></span><span class="app-name">Supportly</span></p>
+
+    <h1 id="give-title">Tu equipo</h1>
     <p class="hint">Dicta estos datos a quien te va a ayudar.</p>
 
-    <p class="label" id="lbl-id">Tu código</p>
+    <p class="label" id="lbl-id">Código</p>
     <p class="code" id="my-id" aria-labelledby="lbl-id">--- --- ---</p>
 
-    <p class="label" id="lbl-pass">Contraseña</p>
+    <p class="label" id="lbl-pass">Contraseña de un solo uso</p>
     <div class="pass-row">
       <p class="pass" id="my-pass" aria-labelledby="lbl-pass">------</p>
-      <button type="button" class="ghost" id="btn-new-pass">Cambiar</button>
+      <button type="button" class="icon-btn" id="btn-new-pass" aria-label="Cambiar contraseña" title="Cambiar contraseña"><svg><use href="#i-refresh"/></svg></button>
     </div>
 
-    <button type="button" class="copy" id="btn-copy">Copiar código y contraseña</button>
+    <button type="button" class="copy" id="btn-copy"><svg><use href="#i-copy"/></svg>Copiar código y contraseña</button>
 
-    <div class="admin" id="admin-off">
-      <button type="button" class="ghost" id="btn-admin">Abrir como administrador</button>
-      <p>Así el técnico podrá usar programas que piden permisos de Windows.</p>
+    <div class="mine-foot">
+      <div class="admin" id="admin-off">
+        <button type="button" class="link" id="btn-admin"><svg><use href="#i-shield"/></svg>Abrir como administrador</button>
+        <p>Para que el técnico pueda usar programas que piden permisos de Windows.</p>
+      </div>
+      <p class="admin on" id="admin-on" hidden><svg><use href="#i-shield"/></svg>Modo administrador activo</p>
+
+      <details class="me">
+        <summary><span>Te verán como <strong id="my-name"></strong></span><svg><use href="#i-edit"/></svg></summary>
+        <form id="name-form">
+          <label for="set-name">Tu nombre</label>
+          <div class="inline">
+            <input id="set-name" maxlength="40" required>
+            <button type="submit" class="secondary">Guardar</button>
+          </div>
+        </form>
+      </details>
     </div>
-    <p class="admin" id="admin-on" hidden>Modo administrador activo</p>
+  </aside>
 
-    <p class="net" role="status"><span class="dot" id="net-dot" data-state="wait"></span><span id="net-text">Conectando con la red…</span></p>
-  </section>
-
-  <section class="take" aria-labelledby="take-title">
-    <h2 id="take-title">Ayudar a alguien</h2>
+  <main class="take" aria-labelledby="take-title">
+    <h2 id="take-title">Controlar otro equipo</h2>
     <p class="hint">Escribe el código y la contraseña que te dicte la otra persona.</p>
-    <form id="connect-form" novalidate>
-      <label for="peer-id">Código del otro equipo</label>
-      <input id="peer-id" class="mono" inputmode="numeric" autocomplete="off" placeholder="9 números" maxlength="11" required>
-      <label for="peer-pass">Contraseña</label>
-      <input id="peer-pass" class="mono" autocomplete="off" spellcheck="false" maxlength="6" placeholder="······" required>
-      <button type="submit" class="primary" id="btn-connect">Conectar</button>
-      <p class="form-msg" id="connect-msg" role="status" aria-live="polite"></p>
+    <form id="connect-form" class="connect" novalidate>
+      <div class="field">
+        <label for="peer-id">Código</label>
+        <input id="peer-id" class="mono" inputmode="numeric" autocomplete="off" placeholder="9 números" maxlength="11" required>
+      </div>
+      <div class="field">
+        <label for="peer-pass">Contraseña</label>
+        <input id="peer-pass" class="mono" autocomplete="off" spellcheck="false" maxlength="6" placeholder="······" required>
+      </div>
+      <button type="submit" class="primary" id="btn-connect">Conectar<svg><use href="#i-arrow"/></svg></button>
     </form>
-    <details class="me">
-      <summary>Tu nombre: <strong id="my-name"></strong></summary>
-      <form id="name-form">
-        <label for="set-name">Así te verá la otra persona</label>
-        <input id="set-name" maxlength="40" required>
-        <button type="submit" class="ghost dark">Guardar</button>
-      </form>
-    </details>
-  </section>
-</main>
+    <p class="form-msg" id="connect-msg" role="status" aria-live="polite"></p>
+
+    <section class="recent" aria-labelledby="recent-title">
+      <h3 id="recent-title">Recientes</h3>
+      <ul id="recent-list"></ul>
+      <p class="empty" id="recent-empty">Aquí aparecerán los equipos a los que te conectes, para no tener que escribir el código otra vez.</p>
+    </section>
+  </main>
+
+  <footer class="status">
+    <p class="net" role="status"><span class="dot" id="net-dot" data-state="wait"></span><span id="net-text">Conectando con la red…</span></p>
+    <p class="secure">Cifrado de extremo a extremo</p>
+  </footer>
+</div>
 
 <!-- ============ PANEL DEL CLIENTE (me están ayudando) ============ -->
 <main id="view-host" class="host" hidden>
   <header class="host-top">
-    <span class="live" aria-hidden="true"></span>
-    <div>
-      <p class="host-who"><strong id="hp-name"></strong> está conectado</p>
-      <p class="host-time" id="hp-timer">00:00</p>
+    <span class="avatar" id="hp-avatar" aria-hidden="true"></span>
+    <div class="host-who">
+      <p><strong id="hp-name"></strong></p>
+      <p class="host-state"><span class="live" aria-hidden="true"></span>Viendo tu pantalla <span id="hp-timer">00:00</span></p>
     </div>
   </header>
-  <label class="switch">
-    <input type="checkbox" id="hp-control">
-    <span class="track" aria-hidden="true"></span>
-    <span id="hp-control-text">Puede usar tu ratón y teclado</span>
-  </label>
-  <label class="switch">
-    <input type="checkbox" id="hp-files">
-    <span class="track" aria-hidden="true"></span>
-    <span id="hp-files-text">Puede enviarte archivos</span>
-  </label>
+
+  <ul class="perms" aria-label="Permisos">
+    <li>
+      <label class="switch">
+        <span id="hp-control-text">Puede usar tu ratón y teclado</span>
+        <input type="checkbox" id="hp-control">
+        <span class="track" aria-hidden="true"></span>
+      </label>
+    </li>
+    <li>
+      <label class="switch">
+        <span id="hp-files-text">Puede enviarte archivos</span>
+        <input type="checkbox" id="hp-files">
+        <span class="track" aria-hidden="true"></span>
+      </label>
+    </li>
+  </ul>
+
   <section class="chat" aria-label="Chat">
     <ul class="chat-log" id="host-chat-log" aria-live="polite"></ul>
     <form class="chat-form" data-chat>
       <label class="sr" for="host-chat-input">Mensaje</label>
       <input id="host-chat-input" autocomplete="off" placeholder="Escribe un mensaje…" maxlength="1000">
-      <button type="submit" class="ghost dark">Enviar</button>
+      <button type="submit" class="secondary">Enviar</button>
     </form>
   </section>
-  <button type="button" class="ghost dark" id="btn-other-screen" hidden>Compartir otra pantalla</button>
-  <button type="button" class="danger" id="btn-host-end">Terminar sesión</button>
+
+  <div class="host-actions">
+    <button type="button" class="secondary" id="btn-other-screen" hidden><svg><use href="#i-screen"/></svg>Otra pantalla</button>
+    <button type="button" class="danger" id="btn-host-end">Terminar sesión</button>
+  </div>
 </main>
 
 <!-- ============ SESIÓN DEL TÉCNICO ============ -->
 <main id="view-session" class="session" hidden>
-  <header class="bar">
-    <p class="bar-who"><span class="live" aria-hidden="true"></span><strong id="sess-name"></strong> <span id="sess-timer">00:00</span></p>
-    <p class="bar-note" id="control-note" hidden>Solo puedes mirar: la otra persona quitó el control.</p>
-    <div class="bar-actions">
-      <div class="menu-wrap">
-        <button type="button" id="btn-keys" aria-haspopup="true" aria-expanded="false">Atajos</button>
-        <div class="menu" id="keys-menu" hidden>
-          <button type="button" data-combo="ControlLeft,ShiftLeft,Escape">Administrador de tareas</button>
-          <button type="button" data-combo="MetaLeft,KeyR">Ejecutar (Win + R)</button>
-          <button type="button" data-combo="MetaLeft,KeyD">Mostrar escritorio (Win + D)</button>
-          <button type="button" data-combo="MetaLeft,KeyE">Explorador (Win + E)</button>
-          <button type="button" data-combo="AltLeft,Tab">Cambiar ventana (Alt + Tab)</button>
-        </div>
-      </div>
-      <button type="button" id="btn-file">Enviar archivo</button>
-      <input type="file" id="file-input" hidden>
-      <button type="button" id="btn-chat" aria-pressed="false">Chat <span class="badge" id="chat-badge" hidden aria-label="mensaje nuevo"></span></button>
-      <button type="button" id="btn-full" aria-pressed="false">Pantalla completa</button>
-      <button type="button" class="end" id="btn-end">Desconectar</button>
-    </div>
-  </header>
   <div class="stage">
     <video id="remote" tabindex="0" autoplay playsinline muted aria-label="Pantalla del otro equipo"></video>
-    <p class="stage-msg" id="stage-msg">Esperando la imagen…</p>
+    <p class="stage-msg" id="stage-msg"><span class="spinner" aria-hidden="true"></span>Esperando la imagen…</p>
+
+    <header class="bar" aria-label="Controles de la sesión">
+      <p class="bar-who"><span class="live" aria-hidden="true"></span><strong id="sess-name"></strong><span id="sess-timer">00:00</span></p>
+      <p class="bar-note" id="control-note" hidden>Solo puedes mirar</p>
+      <div class="bar-actions">
+        <div class="menu-wrap">
+          <button type="button" class="tool" id="btn-keys" aria-haspopup="true" aria-expanded="false" title="Atajos de teclado"><svg><use href="#i-keys"/></svg><span>Atajos</span></button>
+          <div class="menu" id="keys-menu" hidden>
+            <button type="button" data-combo="ControlLeft,ShiftLeft,Escape">Administrador de tareas</button>
+            <button type="button" data-combo="MetaLeft,KeyR">Ejecutar <kbd>Win R</kbd></button>
+            <button type="button" data-combo="MetaLeft,KeyD">Mostrar escritorio <kbd>Win D</kbd></button>
+            <button type="button" data-combo="MetaLeft,KeyE">Explorador <kbd>Win E</kbd></button>
+            <button type="button" data-combo="AltLeft,Tab">Cambiar ventana <kbd>Alt Tab</kbd></button>
+          </div>
+        </div>
+        <button type="button" class="tool" id="btn-file" title="Enviar archivo"><svg><use href="#i-file"/></svg><span>Archivo</span></button>
+        <input type="file" id="file-input" hidden>
+        <button type="button" class="tool" id="btn-chat" aria-pressed="false" title="Chat"><svg><use href="#i-chat"/></svg><span>Chat</span><span class="badge" id="chat-badge" hidden aria-label="mensaje nuevo"></span></button>
+        <button type="button" class="tool" id="btn-full" aria-pressed="false" title="Pantalla completa"><svg><use href="#i-full"/></svg><span class="lbl">Pantalla completa</span></button>
+        <button type="button" class="tool end" id="btn-end" title="Desconectar"><svg><use href="#i-end"/></svg><span>Desconectar</span></button>
+      </div>
+    </header>
+
     <aside class="chat side" id="sess-chat" hidden aria-label="Chat">
       <ul class="chat-log" id="sess-chat-log" aria-live="polite"></ul>
       <form class="chat-form" data-chat>
         <label class="sr" for="sess-chat-input">Mensaje</label>
         <input id="sess-chat-input" autocomplete="off" placeholder="Escribe un mensaje…" maxlength="1000">
-        <button type="submit" class="ghost">Enviar</button>
+        <button type="submit" class="secondary">Enviar</button>
       </form>
     </aside>
   </div>
@@ -127,7 +174,7 @@
 
 <!-- ============ AVISO: alguien quiere conectarse ============ -->
 <dialog id="dlg-request" aria-labelledby="req-title">
-  <h2 id="req-title"><span id="req-name"></span> quiere conectarse a tu equipo</h2>
+  <h2 id="req-title"><span id="req-name"></span> quiere ver y controlar tu equipo</h2>
   <p class="scam" role="alert"><strong>Cuidado con las estafas.</strong> Permite el acceso solo a alguien que conoces y a quien
     tú pediste ayuda. Ningún banco, Microsoft, la policía ni tu compañía de teléfono te llamará para pedirte esto.</p>
   <p>Al pulsar Permitir verá tu pantalla. Puedes terminar la sesión cuando quieras.<span id="req-screen-note" hidden>
@@ -135,10 +182,10 @@
   <label class="check"><input type="checkbox" id="req-control" checked> Permitir que use mi ratón y teclado</label>
   <label class="check"><input type="checkbox" id="req-files" checked> Permitir que me envíe archivos</label>
   <div class="dlg-actions">
-    <button type="button" class="ghost dark" id="req-reject">Rechazar</button>
+    <p class="count">Se rechaza solo en <span id="req-count">30</span> s</p>
+    <button type="button" class="secondary" id="req-reject">Rechazar</button>
     <button type="button" class="primary" id="req-accept">Permitir</button>
   </div>
-  <p class="count">Se rechaza solo en <span id="req-count">30</span> s</p>
 </dialog>
 
 <div class="toasts" id="toasts" aria-live="polite"></div>

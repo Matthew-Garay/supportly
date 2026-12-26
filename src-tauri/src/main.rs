@@ -316,6 +316,10 @@ fn main() {
             if let Ok(port) = std::env::var("SUPPORTLY_DEBUG_PORT") {
                 if port.parse::<u16>().is_ok() {
                     args.push_str(&format!(" --remote-debugging-port={port}"));
+                    // La prueba no puede pulsar el selector de Windows: con varios monitores comparte el principal.
+                    if monitor_count() > 1 {
+                        args.push_str(" --use-fake-ui-for-media-stream");
+                    }
                 }
             }
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())

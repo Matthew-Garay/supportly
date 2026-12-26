@@ -29,6 +29,14 @@ function genId() {
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 900000000;
   return String(100000000 + n);
 }
+// Inicial y color estable para cada nombre (sin fotos ni datos de fuera).
+function paintAvatar(el, name) {
+  const n = String(name || '?').trim();
+  el.textContent = (n[0] || '?').toUpperCase();
+  let h = 0;
+  for (const c of n) h = (h * 31 + c.codePointAt(0)) % 360;
+  el.style.setProperty('--hue', h);
+}
 const formatId = (id) => String(id).replace(/\D/g, '').replace(/(\d{3})(?=\d)/g, '$1 ').trim();
 
 function toast(text, kind = '') {
@@ -74,10 +82,12 @@ function setNet(state, text) {
 function renderIdentity() {
   const code = $('#my-id');
   code.textContent = '';
-  formatId(config.id).split(' ').forEach((g, i) => {
-    if (i) { const gap = document.createElement('span'); gap.className = 'gap'; code.append(gap); }
-    code.append(g);
-  });
+  for (const g of formatId(config.id).split(' ')) {
+    const el = document.createElement('span');
+    el.className = 'grp';
+    el.textContent = g;
+    code.append(el);
+  }
   $('#my-pass').textContent = password;
   $('#my-name').textContent = config.name;
 }
@@ -269,6 +279,7 @@ async function startHostSession(s) {
   s.mediaTimer = setTimeout(() => { if (session === s && !s.mediaOk) endSession('No se pudo verificar la conexión de la imagen.'); }, 30000);
 
   $('#hp-name').textContent = s.name;
+  paintAvatar($('#hp-avatar'), s.name);
   $('#btn-other-screen').hidden = monitors < 2;
   updateControlUI();
   $('#host-chat-log').textContent = '';
@@ -631,6 +642,7 @@ async function sendFile(file) {
 }
 
 function enterTechSession() {
+  rememberPeer(session.remoteId, session.name);
   $('#btn-connect').disabled = false;
   formMsg('');
   passInput.value = '';
@@ -762,7 +774,7 @@ $('#btn-chat').addEventListener('click', () => toggleChat($('#sess-chat').hidden
 async function setFullscreen(on) {
   document.body.classList.toggle('fullscreen', on);
   $('#btn-full').setAttribute('aria-pressed', String(on));
-  $('#btn-full').textContent = on ? 'Salir de pantalla completa' : 'Pantalla completa';
+  $('#btn-full .lbl').textContent = on ? 'Salir de pantalla completa' : 'Pantalla completa';
   await invoke('fullscreen', { on });
 }
 $('#btn-full').addEventListener('click', () => { setFullscreen(!document.body.classList.contains('fullscreen')); video.focus(); });
@@ -840,6 +852,61 @@ async function endSession(reason) {
 }
 window.addEventListener('beforeunload', () => { try { if (session && session.conn.open) session.conn.send({ t: 'bye' }); } catch { /* nada */ } });
 
+// ---------------------------------------------------------------- equipos recientes
+// Solo código, nombre y fecha en este equipo; nunca la contraseña.
+const RECENT_KEY = 'supportly-recent';
+const RECENT_MAX = 8;
+function loadRecent() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(list) ? list.filter((p) => p && /^\d{9}$/.test(p.id)).slice(0, RECENT_MAX) : [];
+  } catch { return []; }
+}
+function saveRecent(list) { localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, RECENT_MAX))); renderRecent(); }
+function rememberPeer(id, name) {
+  saveRecent([{ id, name: String(name || '').slice(0, 40), t: Date.now() }, ...loadRecent().filter((p) => p.id !== id)]);
+}
+function renderRecent() {
+  const list = loadRecent();
+  const ul = $('#recent-list');
+  ul.textContent = '';
+  $('#recent-empty').hidden = list.length > 0;
+  for (const p of list) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'peer';
+    const av = document.createElement('span');
+    av.className = 'avatar';
+    av.setAttribute('aria-hidden', 'true');
+    paintAvatar(av, p.name || p.id);
+    const name = document.createElement('span');
+    name.className = 'peer-name';
+    name.textContent = p.name || 'Equipo sin nombre';
+    const id = document.createElement('span');
+    id.className = 'peer-id';
+    id.textContent = formatId(p.id);
+    b.append(av, name, id);
+    b.setAttribute('aria-label', `${name.textContent}, código ${id.textContent}. Usar este código`);
+    b.addEventListener('click', () => {
+      idInput.value = formatId(p.id);
+      idInput.removeAttribute('aria-invalid');
+      passInput.value = '';
+      passInput.focus();
+      formMsg(`Pide la contraseña a ${name.textContent}: cambia en cada sesión.`);
+    });
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'peer-del';
+    del.setAttribute('aria-label', `Quitar ${name.textContent} de recientes`);
+    del.title = 'Quitar de recientes';
+    del.innerHTML = '<svg><use href="#i-end"/></svg>';
+    del.addEventListener('click', () => saveRecent(loadRecent().filter((x) => x.id !== p.id)));
+    li.append(b, del);
+    ul.append(li);
+  }
+}
+
 // ---------------------------------------------------------------- inicio
 $('#btn-admin').addEventListener('click', async () => {
   try { await invoke('relaunch_admin'); } catch (e) { toast(String(e), 'error'); }
@@ -866,6 +933,7 @@ $('.me').addEventListener('toggle', () => { $('#set-name').value = config.name; 
   if (!/^\d{9}$/.test(config.id)) config = await invoke('save_config', { config: { ...config, id: genId() } });
   password = genPassword();
   renderIdentity();
+  renderRecent();
   monitors = await invoke('monitor_count');
   $('#req-screen-note').hidden = monitors < 2;
   const admin = await invoke('is_admin');

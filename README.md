@@ -17,10 +17,13 @@ Sin cuentas, sin servidor propio, sin abrir puertos y sin telemetría. Instalado
    compartir otra pantalla (si tiene varias) y **Terminar sesión**.
 
 **Quien ayuda**
-1. Escribe código y contraseña y pulsa **Conectar**.
-2. Ve la pantalla y la controla. Barra superior: *Atajos* (Administrador de tareas, Win+R…),
-   *Enviar archivo* (hasta 300 MB, llegan a `Descargas\Supportly`), *Chat*, *Pantalla completa*
+1. Escribe código y contraseña y pulsa **Conectar**. Los equipos a los que ya se conectó aparecen en
+   **Recientes** (solo nombre y código, nunca la contraseña): un clic rellena el código.
+2. Ve la pantalla y la controla. Barra flotante arriba: *Atajos* (Administrador de tareas, Win+R…),
+   *Archivo* (hasta 300 MB, llegan a `Descargas\Supportly`), *Chat*, *Pantalla completa*
    y *Desconectar*.
+
+La interfaz sigue el tema claro u oscuro de Windows.
 
 ## Seguridad
 
