@@ -2,8 +2,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod input;
+mod pake;
 
+use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use input::{Ev, Input, Rect};
+use pake::Pake;
+use std::time::Instant;
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::{LogicalSize, Manager, PhysicalPosition, State, UserAttentionType, WebviewWindow};
@@ -18,8 +22,8 @@ struct Config {
 
 fn config_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
     let mut dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    // Segundo perfil en el mismo equipo, para probar dos copias a la vez: RAYODESK_PROFILE=b
-    if let Ok(p) = std::env::var("RAYODESK_PROFILE") {
+    // Segundo perfil en el mismo equipo, para probar dos copias a la vez: SUPPORTLY_PROFILE=b
+    if let Ok(p) = std::env::var("SUPPORTLY_PROFILE") {
         if !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric()) {
             dir.push(p);
         }
@@ -73,19 +77,66 @@ fn start_input(window: WebviewWindow, state: State<Mutex<Input>>, width: f64, he
     Ok(())
 }
 
+/// El cliente cambia sus permisos. Si el técnico acaba de mover el ratón, no se pueden ampliar
+/// (error "remote"): así no puede devolverse el control pulsando el interruptor a distancia.
 #[tauri::command]
-fn stop_input(state: State<Mutex<Input>>) {
+fn set_perms(state: State<Mutex<Input>>, control: bool, files: bool) -> Result<(), String> {
+    let mut input = state.lock().map_err(|e| e.to_string())?;
+    input.set_perms(control, files, Instant::now()).map_err(String::from)
+}
+
+/// Fin de sesión: quita todos los permisos y suelta teclas y botones.
+#[tauri::command]
+fn end_session(state: State<Mutex<Input>>, pake: State<Mutex<Pake>>) {
     if let Ok(mut input) = state.lock() {
-        input.release_all();
-        input.rect = None;
+        input.end();
+    }
+    if let Ok(mut p) = pake.lock() {
+        p.clear();
     }
 }
 
 #[tauri::command]
 fn send_input(state: State<Mutex<Input>>, ev: Ev) {
     if let Ok(mut input) = state.lock() {
-        input.apply(ev);
+        input.remote(ev, Instant::now());
     }
+}
+
+// ---------- SPAKE2 (ver pake.rs). La clave nunca sale de Rust. ----------
+#[tauri::command]
+fn pake_start(pake: State<Mutex<Pake>>, password: String, tech: bool) -> Result<String, String> {
+    if password.chars().count() > 64 {
+        return Err("contraseña demasiado larga".into());
+    }
+    Ok(B64.encode(pake.lock().map_err(|e| e.to_string())?.start(&password, tech)))
+}
+
+#[tauri::command]
+fn pake_finish(pake: State<Mutex<Pake>>, msg: String) -> Result<(), String> {
+    let bytes = B64.decode(msg.as_bytes()).map_err(|_| "mensaje no válido")?;
+    pake.lock().map_err(|e| e.to_string())?.finish(&bytes)
+}
+
+#[tauri::command]
+fn pake_confirm(pake: State<Mutex<Pake>>, label: String, fps: Vec<String>) -> Result<String, String> {
+    Ok(B64.encode(pake.lock().map_err(|e| e.to_string())?.confirm(&label, &fps)?))
+}
+
+#[tauri::command]
+fn pake_verify(pake: State<Mutex<Pake>>, label: String, fps: Vec<String>, tag: String) -> bool {
+    let Ok(tag) = B64.decode(tag.as_bytes()) else { return false };
+    pake.lock().map(|p| p.verify(&label, &fps, &tag)).unwrap_or(false)
+}
+
+#[tauri::command]
+fn monitor_count() -> i32 {
+    #[cfg(windows)]
+    unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::GetSystemMetrics(80) // SM_CMONITORS
+    }
+    #[cfg(not(windows))]
+    1
 }
 
 /// Panel pequeño, siempre visible, abajo a la derecha, mientras a uno le ayudan.
@@ -164,7 +215,7 @@ fn relaunch_admin(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 fn downloads_dir(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    Ok(app.path().download_dir().map_err(|e| e.to_string())?.join("RayoDesk"))
+    Ok(app.path().download_dir().map_err(|e| e.to_string())?.join("Supportly"))
 }
 
 /// Nombre de archivo seguro en Windows: sin rutas, caracteres prohibidos ni nombres reservados.
@@ -190,9 +241,13 @@ fn safe_name(name: &str) -> String {
     s
 }
 
-/// Guarda un archivo recibido en Descargas\RayoDesk sin pisar otro. Cuerpo = bytes; nombre en la cabecera x-name.
+/// Guarda un archivo recibido en Descargas\Supportly sin pisar otro. Cuerpo = bytes; nombre en la cabecera x-name.
 #[tauri::command]
-fn save_file(app: tauri::AppHandle, request: tauri::ipc::Request) -> Result<String, String> {
+fn save_file(app: tauri::AppHandle, state: State<Mutex<Input>>, request: tauri::ipc::Request) -> Result<String, String> {
+    // El permiso de archivos lo decide Rust, no la ventana.
+    if !state.lock().map_err(|e| e.to_string())?.files {
+        return Err("el cliente no permite recibir archivos".into());
+    }
     let tauri::ipc::InvokeBody::Raw(data) = request.body() else { return Err("se esperaban bytes".into()) };
     let raw = request.headers().get("x-name").and_then(|v| v.to_str().ok()).unwrap_or("archivo");
     let name = safe_name(&percent_decode(raw));
@@ -243,26 +298,28 @@ fn open_downloads(app: tauri::AppHandle) -> Result<(), String> {
 fn main() {
     tauri::Builder::default()
         .manage(Mutex::new(Input::default()))
+        .manage(Mutex::new(Pake::default()))
         .setup(|app| {
-            // Como RustDesk: al aceptar se comparte la pantalla principal sin el selector de Windows
-            // (el consentimiento es el aviso «Permitir» de la app). --disable-features es lo que Tauri pone por defecto.
-            // --use-fake-ui-for-media-stream elige la pantalla principal sin preguntar (--auto-select-desktop-capture-source
-            // dejó de funcionar con WebView2 159). La página solo carga código propio (CSP) y nunca pide cámara ni micrófono.
-            // shortcut: depende de una opción del motor web; si una actualización la quita, vuelve a salir el selector
-            // de Windows (la sesión sigue funcionando). Mejora: captura nativa en Rust, que además permitiría elegir monitor.
-            #[allow(unused_mut)]
-            let mut args = String::from(
-                "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --use-fake-ui-for-media-stream",
-            );
+            // Con UN monitor, al aceptar se comparte sin el selector de Windows (el consentimiento es el aviso
+            // «Permitir» de la app): --use-fake-ui-for-media-stream elige la pantalla principal. Con VARIOS monitores
+            // no se pone, para que Windows muestre su selector y la persona elija cuál compartir.
+            // --disable-features es lo que Tauri pone por defecto. La página solo carga código propio (CSP) y nunca
+            // pide cámara ni micrófono. (--auto-select-desktop-capture-source dejó de funcionar con WebView2 159.)
+            // shortcut: depende de una opción del motor web; si una actualización la quita, sale el selector de
+            // Windows también con un monitor (la sesión sigue funcionando). Mejora: captura nativa en Rust.
+            let mut args = String::from("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection");
+            if monitor_count() <= 1 {
+                args.push_str(" --use-fake-ui-for-media-stream");
+            }
             // Solo en desarrollo: puerto de depuración para las pruebas automáticas.
             #[cfg(debug_assertions)]
-            if let Ok(port) = std::env::var("RAYODESK_DEBUG_PORT") {
+            if let Ok(port) = std::env::var("SUPPORTLY_DEBUG_PORT") {
                 if port.parse::<u16>().is_ok() {
                     args.push_str(&format!(" --remote-debugging-port={port}"));
                 }
             }
             tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
-                .title("RayoDesk")
+                .title("Supportly")
                 .inner_size(980.0, 620.0)
                 .min_inner_size(380.0, 520.0)
                 .center()
@@ -271,7 +328,8 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            load_config, save_config, start_input, stop_input, send_input, compact, fullscreen, attention,
+            load_config, save_config, start_input, set_perms, end_session, send_input, compact, fullscreen, attention,
+            pake_start, pake_finish, pake_confirm, pake_verify, monitor_count,
             is_admin, relaunch_admin, save_file, open_downloads
         ])
         .on_window_event(|window, event| {

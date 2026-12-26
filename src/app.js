@@ -1,9 +1,9 @@
 'use strict';
-/* global Peer */
+/* global Peer, NETWORK */
 
 // Nombre y red en un solo sitio: cambiar el nombre de la app = cambiar estas dos líneas (y tauri.conf.json).
-const APP = { name: 'RayoDesk', prefix: 'rayodesk-v1-' };
-const PROTOCOL = 1;
+const APP = { name: 'Supportly', prefix: 'supportly-v1-' };
+const PROTOCOL = 2; // 2: SPAKE2 + huellas DTLS
 const PASS_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'; // sin 0/o, 1/l/i
 
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
@@ -44,17 +44,25 @@ function setView(name) {
   for (const v of ['home', 'host', 'session']) $(`#view-${v}`).hidden = v !== name;
 }
 
-function iceServers() {
-  return [
-    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
-    { urls: 'stun:stun.cloudflare.com:3478' },
-    // Retransmisión pública gratuita de respaldo (Open Relay Project), por si la conexión directa falla.
-    {
-      urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'],
-      username: 'openrelayproject',
-      credential: 'openrelayproject',
-    },
-  ];
+// Huella DTLS ("sha-256 AB:CD…") de una descripción SDP.
+function dtlsFingerprint(desc) {
+  const m = desc && desc.sdp && desc.sdp.match(/^a=fingerprint:(\S+) (\S+)/m);
+  return m ? `${m[1]} ${m[2]}` : '';
+}
+// Huellas en orden [cliente, técnico] vistas desde este equipo.
+function fingerprints(pc, role) {
+  const mine = dtlsFingerprint(pc.localDescription);
+  const theirs = dtlsFingerprint(pc.remoteDescription);
+  return role === 'host' ? [mine, theirs] : [theirs, mine];
+}
+// Espera a que la conexión tenga las dos descripciones (las huellas salen de ahí).
+async function described(getPc, ms = 10000) {
+  for (let t = 0; t < ms; t += 50) {
+    const pc = getPc();
+    if (pc && pc.localDescription && pc.remoteDescription) return pc;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error('sin descripciones');
 }
 
 // ---------------------------------------------------------------- red
@@ -79,7 +87,7 @@ function connectNetwork() {
   clearTimeout(retryTimer);
   if (peer) { try { peer.destroy(); } catch { /* ya cerrado */ } }
   setNet('wait', 'Conectando con la red…');
-  peer = new Peer(APP.prefix + config.id, { config: { iceServers: iceServers() }, debug: 1 });
+  peer = new Peer(APP.prefix + config.id, { ...NETWORK.peer, config: { iceServers: NETWORK.iceServers }, debug: 1 });
 
   peer.on('open', () => { retryDelay = 1000; idTakenCount = 0; setNet('on', 'Listo para recibir una conexión'); });
   peer.on('connection', handleIncoming);
@@ -128,47 +136,71 @@ window.addEventListener('online', () => {
 });
 
 // ---------------------------------------------------------------- CLIENTE: alguien se conecta a mí
+function registerFailure() {
+  const now = Date.now();
+  failures.push(now);
+  while (failures.length && now - failures[0] > 5 * 60000) failures.shift();
+  if (failures.length >= 5) { lockedUntil = now + 5 * 60000; failures.length = 0; }
+}
+
+// Saludo: hello (SPAKE2 del técnico) -> pake (SPAKE2 del cliente) -> confirm del técnico -> confirm del cliente.
+// La contraseña no viaja. Si la firma de las huellas DTLS no cuadra, cuenta como intento fallido.
 function handleIncoming(conn) {
   if (session) { conn.on('open', () => deny(conn, 'busy')); return; }
-  let helloTimer = setTimeout(() => conn.close(), 15000);
+  session = { role: 'host', conn, name: '', accepted: false, authed: false };
+  const s = session;
+  let step = 'hello';
+  const timer = setTimeout(() => { if (session === s && !s.authed) { deny(conn, 'timeout'); drop(); } }, 20000);
+  const drop = () => { clearTimeout(timer); if (session === s) { session = null; invoke('end_session'); } };
+  const fail = (reason) => { if (reason === 'pass') registerFailure(); deny(conn, reason); drop(); };
 
   conn.on('data', async (msg) => {
-    if (!msg || msg.t !== 'hello') return;
-    clearTimeout(helloTimer);
-    helloTimer = null;
-    if (session) { deny(conn, 'busy'); return; }
-
-    const now = Date.now();
-    if (now < lockedUntil) { deny(conn, 'locked'); return; }
-    if (typeof msg.pass !== 'string' || msg.pass.toLowerCase() !== password) {
-      failures.push(now);
-      while (failures.length && now - failures[0] > 5 * 60000) failures.shift();
-      if (failures.length >= 5) { lockedUntil = now + 5 * 60000; failures.length = 0; }
-      deny(conn, 'pass');
-      return;
+    if (session !== s || !msg || step === 'busy') return;
+    const was = step;
+    step = 'busy';
+    try {
+      if (was === 'hello' && msg.t === 'hello') {
+        if (Date.now() < lockedUntil) { fail('locked'); return; }
+        if (msg.v !== PROTOCOL) { fail('version'); return; }
+        s.name = String(msg.name || 'Alguien').slice(0, 40);
+        const mine = await invoke('pake_start', { password, tech: false });
+        await invoke('pake_finish', { msg: String(msg.pake || '') });
+        conn.send({ t: 'pake', pake: mine });
+        step = 'confirm';
+      } else if (was === 'confirm' && msg.t === 'confirm') {
+        const fps = fingerprints(conn.peerConnection, 'host');
+        if (!(await invoke('pake_verify', { label: 'tech-data', fps, tag: String(msg.tag || '') }))) { fail('pass'); return; }
+        conn.send({ t: 'confirm', tag: await invoke('pake_confirm', { label: 'host-data', fps }) });
+        clearTimeout(timer);
+        s.authed = true;
+        conn.off('data');
+        afterAuth(s);
+      } else fail('protocol');
+    } catch (e) {
+      console.warn('saludo', e);
+      fail('pass'); // mensaje SPAKE2 roto = intento fallido
     }
-
-    const name = String(msg.name || 'Alguien').slice(0, 40);
-    session = { role: 'host', conn, name, accepted: false };
-    conn.off('data');
-    const ok = await askPermission(name);
-    if (!ok || !session || session.conn !== conn || !conn.open) {
-      if (session && session.conn === conn) session = null;
-      deny(conn, 'rejected');
-      return;
-    }
-    session.control = $('#req-control').checked;
-    session.allowFiles = $('#req-files').checked;
-    startHostSession(conn, name);
   });
 
   conn.on('close', () => {
-    if (helloTimer) clearTimeout(helloTimer);
-    if (session && session.conn === conn) {
-      if (session.accepted) endSession('La otra persona terminó la sesión.');
-      else { answerRequest(false); session = null; }
+    clearTimeout(timer);
+    if (session === s) {
+      if (s.accepted) endSession('La otra persona terminó la sesión.');
+      else { answerRequest(false); drop(); }
     }
   });
+}
+
+async function afterAuth(s) {
+  const ok = await askPermission(s.name);
+  if (!ok || session !== s || !s.conn.open) {
+    if (session === s) { session = null; invoke('end_session'); }
+    deny(s.conn, 'rejected');
+    return;
+  }
+  s.control = $('#req-control').checked;
+  s.allowFiles = $('#req-files').checked;
+  startHostSession(s);
 }
 
 function deny(conn, reason) {
@@ -201,45 +233,75 @@ $('#req-accept').addEventListener('click', () => answerRequest(true));
 $('#req-reject').addEventListener('click', () => answerRequest(false));
 $('#dlg-request').addEventListener('cancel', (e) => { e.preventDefault(); answerRequest(false); });
 
-async function startHostSession(conn, name) {
-  const stillHere = () => session && session.conn === conn && conn.open;
+let monitors = 1;
+// Con varios monitores Windows muestra su selector; con uno, se comparte la pantalla sin preguntar.
+const capture = () => navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false });
+
+async function startHostSession(s) {
+  const conn = s.conn;
+  const stillHere = () => session === s && conn.open;
   let stream;
   try {
-    // Windows muestra su selector de pantalla: es la segunda confirmación de quien recibe ayuda.
-    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false });
+    stream = await capture();
   } catch (e) {
     console.warn('captura', e);
     if (stillHere()) deny(conn, 'capture');
-    session = null;
+    if (session === s) { session = null; invoke('end_session'); }
     toast('No se compartió la pantalla.', 'error');
     return;
   }
   if (!stillHere()) { stream.getTracks().forEach((t) => t.stop()); return; }
 
-  const track = stream.getVideoTracks()[0];
-  if ('contentHint' in track) track.contentHint = 'detail';
-  const { width, height } = track.getSettings();
-  // Si la persona deja de compartir desde Windows, la sesión termina.
-  track.addEventListener('ended', () => endSession('Dejaste de compartir la pantalla.'));
-
-  Object.assign(session, { accepted: true, stream, size: { width, height }, files: new Map() });
-  if (session.control) await invoke('start_input', session.size);
+  // Permisos: los guarda Rust; la ventana solo los pide.
+  await invoke('set_perms', { control: s.control, files: s.allowFiles });
+  Object.assign(s, { accepted: true, files: new Map() });
+  await useStream(s, stream);
 
   conn.on('data', onHostData);
-  conn.send({ t: 'accepted', v: PROTOCOL, name: config.name, control: session.control, files: session.allowFiles });
+  conn.send({ t: 'accepted', v: PROTOCOL, name: config.name, control: s.control, files: s.allowFiles });
 
-  const call = peer.call(conn.peer, stream, { metadata: { session: true } });
-  session.call = call;
-  call.on('close', () => { if (session && session.call === call) endSession('Se cortó la imagen.'); });
+  // La imagen sale en negro hasta comprobar las huellas DTLS de esta segunda conexión (onHostData: 'mconfirm').
+  s.track.enabled = false;
+  const call = peer.call(conn.peer, s.stream, { metadata: { session: true } });
+  s.call = call;
+  call.on('close', () => { if (session === s && s.call === call) endSession('Se cortó la imagen.'); });
   watchIce(call, () => tuneSender(call.peerConnection));
+  s.mediaTimer = setTimeout(() => { if (session === s && !s.mediaOk) endSession('No se pudo verificar la conexión de la imagen.'); }, 30000);
 
-  $('#hp-name').textContent = name;
+  $('#hp-name').textContent = s.name;
+  $('#btn-other-screen').hidden = monitors < 2;
   updateControlUI();
   $('#host-chat-log').textContent = '';
   setView('host');
   await invoke('compact', { on: true });
   startTimer('#hp-timer');
 }
+
+// Pone una captura nueva en la sesión (al empezar o al cambiar de pantalla).
+async function useStream(s, stream) {
+  const track = stream.getVideoTracks()[0];
+  if ('contentHint' in track) track.contentHint = 'detail';
+  const { width, height } = track.getSettings();
+  track.addEventListener('ended', () => { if (session === s && s.track === track) endSession('Dejaste de compartir la pantalla.'); });
+  const old = s.stream;
+  Object.assign(s, { stream, track, size: { width, height } });
+  await invoke('start_input', s.size);
+  if (old) old.getTracks().forEach((t) => t.stop());
+}
+
+$('#btn-other-screen').addEventListener('click', async () => {
+  const s = session;
+  if (!s || s.role !== 'host' || !s.accepted) return;
+  let stream;
+  try { stream = await capture(); } catch { return; } // canceló el selector: se sigue con la pantalla actual
+  if (session !== s) { stream.getTracks().forEach((t) => t.stop()); return; }
+  const track = stream.getVideoTracks()[0];
+  track.enabled = !!s.mediaOk;
+  const sender = s.call && s.call.peerConnection && s.call.peerConnection.getSenders().find((x) => x.track && x.track.kind === 'video');
+  if (sender) await sender.replaceTrack(track);
+  await useStream(s, stream);
+  if (sender) tuneSender(s.call.peerConnection);
+});
 
 // Calidad: nitidez primero (texto legible), hasta 8 Mbit/s.
 async function tuneSender(pc) {
@@ -273,10 +335,30 @@ function watchIce(call, onConnected) {
 
 function onHostData(msg) {
   if (!session || session.role !== 'host' || !msg) return;
-  if (msg.t === 'in') { if (session.control && msg.e && typeof msg.e === 'object') invoke('send_input', { ev: msg.e }).catch(() => {}); }
+  // Rust decide si el control está permitido; aquí solo se reenvía.
+  if (msg.t === 'in') { if (msg.e && typeof msg.e === 'object') invoke('send_input', { ev: msg.e }).catch(() => {}); }
+  else if (msg.t === 'mconfirm') verifyMediaOnHost(session, String(msg.tag || ''));
   else if (msg.t === 'chat') { addChat('#host-chat-log', 'them', String(msg.text || '').slice(0, 1000)); invoke('attention'); }
   else if (msg.t === 'bye') endSession('La otra persona terminó la sesión.');
   else if (typeof msg.t === 'string' && msg.t.startsWith('file-')) onFileData(msg);
+}
+
+async function verifyMediaOnHost(s, tag) {
+  if (s.mediaOk || s.mediaChecking) return;
+  s.mediaChecking = true;
+  try {
+    const pc = await described(() => s.call && s.call.peerConnection);
+    const fps = fingerprints(pc, 'host');
+    if (!(await invoke('pake_verify', { label: 'tech-media', fps, tag }))) throw new Error('huellas');
+    if (session !== s) return;
+    s.mediaOk = true;
+    clearTimeout(s.mediaTimer);
+    s.track.enabled = true;
+    s.conn.send({ t: 'mconfirm', tag: await invoke('pake_confirm', { label: 'host-media', fps }) });
+  } catch (e) {
+    console.warn('verificación de imagen', e);
+    if (session === s) endSession('No se pudo verificar la conexión de la imagen: alguien podría estar interceptándola.');
+  } finally { s.mediaChecking = false; }
 }
 
 // ---------- archivos que envía el técnico ----------
@@ -309,7 +391,7 @@ async function saveReceived(s, f, id) {
   for (const p of f.parts) { all.set(p, off); off += p.byteLength; }
   try {
     await window.__TAURI__.core.invoke('save_file', all, { headers: { 'x-name': encodeURIComponent(f.name) } });
-    const li = addChat('#host-chat-log', 'sys', `Recibiste «${f.name}» en Descargas\\RayoDesk.`);
+    const li = addChat('#host-chat-log', 'sys', `Recibiste «${f.name}» en Descargas\\Supportly.`);
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = 'Abrir carpeta';
@@ -333,18 +415,23 @@ function updateControlUI() {
   $('#hp-files').checked = !!(session && session.allowFiles);
   $('#hp-files-text').textContent = session && session.allowFiles ? 'Puede enviarte archivos' : 'No puede enviarte archivos';
 }
-$('#hp-control').addEventListener('change', async (e) => {
-  if (!session || session.role !== 'host') return;
-  session.control = e.target.checked;
-  if (session.control) await invoke('start_input', session.size); else await invoke('stop_input');
-  sendPerms();
-});
-$('#hp-files').addEventListener('change', (e) => {
-  if (!session || session.role !== 'host') return;
-  session.allowFiles = e.target.checked;
-  if (!session.allowFiles) session.files.clear(); // lo que estaba llegando se descarta
-  sendPerms();
-});
+// Cualquier cambio pasa por Rust: dar un permiso justo después de una acción remota se rechaza.
+async function changePerms(control, files) {
+  const s = session;
+  if (!s || s.role !== 'host' || !s.accepted) return;
+  try {
+    await invoke('set_perms', { control, files });
+    s.control = control;
+    s.allowFiles = files;
+    if (!files) s.files.clear(); // lo que estaba llegando se descarta
+    sendPerms();
+  } catch (e) {
+    updateControlUI();
+    toast(String(e) === 'remote' ? 'Para dar ese permiso, pide al técnico que deje de mover el ratón unos segundos.' : String(e), 'error');
+  }
+}
+$('#hp-control').addEventListener('change', (e) => changePerms(e.target.checked, session && session.allowFiles));
+$('#hp-files').addEventListener('change', (e) => changePerms(session && session.control, e.target.checked));
 $('#btn-host-end').addEventListener('click', () => endSession());
 
 // ---------------------------------------------------------------- TÉCNICO: me conecto a otro equipo
@@ -394,8 +481,16 @@ function connectTo(id, pass) {
     }
   }, 60000);
 
-  conn.on('open', () => { formMsg('Esperando a que la otra persona acepte…'); conn.send({ t: 'hello', v: PROTOCOL, pass, name: config.name }); });
-  conn.on('data', (msg) => onTechData(conn, msg));
+  conn.on('open', async () => {
+    formMsg('Comprobando la contraseña…');
+    try {
+      const pake = await invoke('pake_start', { password: pass, tech: true });
+      if (session && session.conn === conn) conn.send({ t: 'hello', v: PROTOCOL, name: config.name, pake });
+    } catch (e) { failConnect(String(e)); }
+  });
+  // Los mensajes se procesan de uno en uno y en orden (algunos esperan a Rust).
+  let queue = Promise.resolve();
+  conn.on('data', (msg) => { queue = queue.then(() => onTechData(conn, msg)).catch((e) => console.warn('mensaje', e)); });
   conn.on('close', () => {
     if (!session || session.conn !== conn) return;
     if (session.accepted) endSession('La otra persona terminó la sesión.'); else failConnect('Se cerró la conexión.');
@@ -405,6 +500,7 @@ function connectTo(id, pass) {
 
 function failConnect(text) {
   clearTimeout(connectTimeout);
+  invoke('end_session');
   if (session && session.role === 'tech') {
     try { session.conn.close(); } catch { /* ya cerrada */ }
     try { if (session.earlyCall) session.earlyCall.close(); } catch { /* nada */ }
@@ -420,14 +516,38 @@ const DENIED = {
   busy: 'Ese equipo ya está en otra sesión.',
   locked: 'Demasiados intentos fallidos. Ese equipo no acepta conexiones durante 5 minutos.',
   capture: 'La otra persona no compartió su pantalla.',
+  timeout: 'La conexión tardó demasiado. Inténtalo de nuevo.',
+  version: 'El otro equipo tiene otra versión de Supportly. Actualizad los dos a la última.',
+  protocol: 'El otro equipo respondió algo inesperado.',
 };
+const MITM = 'No se pudo verificar al otro equipo: alguien podría estar interceptando la conexión. Inténtalo de nuevo.';
 
-function onTechData(conn, msg) {
+async function onTechData(conn, msg) {
   if (!session || session.conn !== conn || !msg) return;
   if (msg.t === 'denied') {
     failConnect(DENIED[msg.reason] || 'No se pudo conectar.');
     if (msg.reason === 'pass') passInput.setAttribute('aria-invalid', 'true');
-  } else if (msg.t === 'accepted' && !session.accepted) {
+  } else if (msg.t === 'pake' && !session.pakeDone) {
+    session.pakeDone = true;
+    try {
+      await invoke('pake_finish', { msg: String(msg.pake || '') });
+      const fps = fingerprints(conn.peerConnection, 'tech');
+      session.fps = fps;
+      conn.send({ t: 'confirm', tag: await invoke('pake_confirm', { label: 'tech-data', fps }) });
+    } catch (e) { console.warn(e); failConnect(MITM); }
+  } else if (msg.t === 'confirm' && session.pakeDone && !session.authed) {
+    const s = session;
+    const ok = await invoke('pake_verify', { label: 'host-data', fps: s.fps || [], tag: String(msg.tag || '') });
+    if (session !== s) return;
+    if (!ok) { failConnect(MITM); return; }
+    s.authed = true;
+    formMsg('Esperando a que la otra persona acepte…');
+  } else if (msg.t === 'mconfirm' && session.accepted && session.mediaSent && !session.mediaOk) {
+    const s = session;
+    const ok = await invoke('pake_verify', { label: 'host-media', fps: s.mediaFps || [], tag: String(msg.tag || '') });
+    if (session !== s) return;
+    if (ok) s.mediaOk = true; else endSession(MITM);
+  } else if (msg.t === 'accepted' && session.authed && !session.accepted) {
     clearTimeout(connectTimeout);
     Object.assign(session, {
       accepted: true, name: String(msg.name || 'Equipo').slice(0, 40), control: msg.control !== false, files: msg.files === true, pending: new Map(),
@@ -448,7 +568,7 @@ function onTechData(conn, msg) {
     const name = session.pending.get(msg.id);
     if (name === undefined) return;
     session.pending.delete(msg.id);
-    addChat('#sess-chat-log', 'sys', msg.ok ? `«${name}» llegó a Descargas\\RayoDesk del otro equipo.`
+    addChat('#sess-chat-log', 'sys', msg.ok ? `«${name}» llegó a Descargas\\Supportly del otro equipo.`
       : msg.blocked ? `La otra persona no permite recibir archivos. «${name}» no se envió.`
         : `No se pudo guardar «${name}» en el otro equipo.`);
   } else if (msg.t === 'bye') endSession('La otra persona terminó la sesión.');
@@ -458,11 +578,20 @@ function handleIncomingCall(call) {
   // Solo se acepta la imagen del equipo al que estamos llamando.
   if (!session || session.role !== 'tech' || call.peer !== session.conn.peer || session.call) { call.close(); return; }
   if (!session.accepted) { session.earlyCall = call; return; }
-  session.call = call;
+  const s = session;
+  s.call = call;
   call.answer();
   call.on('stream', (stream) => { video.srcObject = stream; video.play().catch(() => {}); });
-  call.on('close', () => { if (session && session.call === call) endSession('Se cortó la imagen.'); });
+  call.on('close', () => { if (session === s && s.call === call) endSession('Se cortó la imagen.'); });
   watchIce(call, null);
+  // Firma las huellas DTLS de la conexión de la imagen; el cliente no la enciende hasta comprobarla.
+  described(() => call.peerConnection).then(async (pc) => {
+    if (session !== s) return;
+    s.mediaFps = fingerprints(pc, 'tech');
+    s.conn.send({ t: 'mconfirm', tag: await invoke('pake_confirm', { label: 'tech-media', fps: s.mediaFps }) });
+    s.mediaSent = true;
+  }).catch(() => { if (session === s) endSession(MITM); });
+  setTimeout(() => { if (session === s && !s.mediaOk) endSession('No se pudo verificar la conexión de la imagen.'); }, 30000);
 }
 
 function applyTechPerms() {
@@ -585,6 +714,11 @@ const typingInUI = (e) => e.target && (e.target.tagName === 'INPUT' || e.target.
 window.addEventListener('keydown', (e) => {
   if (document.body.dataset.view !== 'session' || typingInUI(e) || !canControl()) return;
   e.preventDefault();
+  if (e.key === 'Dead') return; // acento a medias: llega en la siguiente tecla ya compuesto (á, ü…)
+  // Caracteres que escribe el teclado del técnico (ñ, acentos, @ con AltGr): se envían tal cual,
+  // así no importa que los dos equipos tengan distinta distribución de teclado.
+  const altGr = e.getModifierState && e.getModifierState('AltGraph');
+  if ([...e.key].length === 1 && (altGr || (!e.ctrlKey && !e.altKey && !e.metaKey))) { sendIn({ k: 'ch', ch: e.key }); return; }
   heldKeys.add(e.code);
   sendIn({ k: 'kd', code: e.code, key: e.key });
 });
@@ -687,8 +821,9 @@ async function endSession(reason) {
     try { s.conn.close(); } catch { /* nada */ }
   }, 300);
 
+  clearTimeout(s.mediaTimer);
+  await invoke('end_session'); // Rust quita permisos, suelta teclas y botones y borra la clave
   if (s.role === 'host') {
-    await invoke('stop_input');
     if (s.stream) s.stream.getTracks().forEach((t) => t.stop());
     await invoke('compact', { on: false });
     password = genPassword(); // contraseña nueva después de cada sesión
@@ -731,6 +866,8 @@ $('.me').addEventListener('toggle', () => { $('#set-name').value = config.name; 
   if (!/^\d{9}$/.test(config.id)) config = await invoke('save_config', { config: { ...config, id: genId() } });
   password = genPassword();
   renderIdentity();
+  monitors = await invoke('monitor_count');
+  $('#req-screen-note').hidden = monitors < 2;
   const admin = await invoke('is_admin');
   $('#admin-off').hidden = admin;
   $('#admin-on').hidden = !admin;

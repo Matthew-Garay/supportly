@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RayoDesk</title>
+<title>Supportly</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-view="home">
@@ -11,7 +11,7 @@
 <!-- ============ INICIO ============ -->
 <main id="view-home" class="home">
   <section class="give" aria-labelledby="give-title">
-    <h1 class="brand"><span class="app-name">RayoDesk</span></h1>
+    <h1 class="brand"><span class="app-name">Supportly</span></h1>
     <h2 id="give-title">Recibir ayuda</h2>
     <p class="hint">Dicta estos datos a quien te va a ayudar.</p>
 
@@ -84,6 +84,7 @@
       <button type="submit" class="ghost dark">Enviar</button>
     </form>
   </section>
+  <button type="button" class="ghost dark" id="btn-other-screen" hidden>Compartir otra pantalla</button>
   <button type="button" class="danger" id="btn-host-end">Terminar sesión</button>
 </main>
 
@@ -127,7 +128,10 @@
 <!-- ============ AVISO: alguien quiere conectarse ============ -->
 <dialog id="dlg-request" aria-labelledby="req-title">
   <h2 id="req-title"><span id="req-name"></span> quiere conectarse a tu equipo</h2>
-  <p>Al pulsar Permitir verá tu pantalla. Puedes terminar la sesión cuando quieras.</p>
+  <p class="scam" role="alert"><strong>Cuidado con las estafas.</strong> Permite el acceso solo a alguien que conoces y a quien
+    tú pediste ayuda. Ningún banco, Microsoft, la policía ni tu compañía de teléfono te llamará para pedirte esto.</p>
+  <p>Al pulsar Permitir verá tu pantalla. Puedes terminar la sesión cuando quieras.<span id="req-screen-note" hidden>
+    Después elige qué pantalla compartir.</span></p>
   <label class="check"><input type="checkbox" id="req-control" checked> Permitir que use mi ratón y teclado</label>
   <label class="check"><input type="checkbox" id="req-files" checked> Permitir que me envíe archivos</label>
   <div class="dlg-actions">
@@ -139,6 +143,7 @@
 
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
+<script src="network.js"></script>
 <script src="vendor/peerjs.min.js"></script>
 <script src="app.js"></script>
 </body>

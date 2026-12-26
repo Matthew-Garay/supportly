@@ -1,6 +1,11 @@
 //! Ratón y teclado remotos en Windows mediante SendInput (portado de HelpTunnel `input-win.js`).
 use serde::Deserialize;
 use std::collections::HashSet;
+use std::time::{Duration, Instant};
+
+/// Tras una acción del técnico, durante este tiempo no se pueden ampliar permisos: así no puede
+/// pulsar a distancia el interruptor «Puede usar tu ratón» del panel del cliente.
+pub const GRANT_COOLDOWN: Duration = Duration::from_millis(2500);
 
 /// Pantalla compartida, en píxeles físicos del escritorio virtual.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,13 +40,61 @@ pub enum Ev {
         key: String,
     },
     Combo { codes: Vec<String> },
+    /// Carácter ya compuesto en el equipo del técnico (ñ, á, @ con AltGr…): se escribe tal cual.
+    Ch { ch: String },
 }
 
 #[derive(Default)]
 pub struct Input {
     pub rect: Option<Rect>,
+    /// Permisos que dio el cliente. Solo Rust decide: la ventana pide cambios con `set_perms`.
+    pub control: bool,
+    pub files: bool,
+    last_injected: Option<Instant>,
     keys: HashSet<String>,
     buttons: HashSet<u8>,
+}
+
+impl Input {
+    /// Pide nuevos permisos. Quitar siempre vale; dar solo si el técnico no ha movido nada hace poco.
+    pub fn set_perms(&mut self, control: bool, files: bool, now: Instant) -> Result<(), &'static str> {
+        let grants = (control && !self.control) || (files && !self.files);
+        if grants && self.last_injected.is_some_and(|t| now.duration_since(t) < GRANT_COOLDOWN) {
+            return Err("remote");
+        }
+        self.control = control;
+        self.files = files;
+        if !control {
+            self.release_all();
+        }
+        Ok(())
+    }
+
+    /// Aplica un evento del técnico solo si el cliente permite el control.
+    pub fn remote(&mut self, ev: Ev, now: Instant) {
+        if !self.control || self.rect.is_none() {
+            return;
+        }
+        self.last_injected = Some(now);
+        self.apply(ev);
+    }
+
+    /// Fin de sesión: sin permisos, sin pantalla y sin teclas pulsadas.
+    pub fn end(&mut self) {
+        self.release_all();
+        self.control = false;
+        self.files = false;
+        self.rect = None;
+    }
+}
+
+/// Unidades UTF-16 de un carácter suelto (máximo uno; los emojis son dos unidades).
+pub fn char_units(s: &str) -> Vec<u16> {
+    let mut chars = s.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if !c.is_control() => c.encode_utf16(&mut [0u16; 2]).to_vec(),
+        _ => Vec::new(),
+    }
 }
 
 /// KeyboardEvent.code -> tecla virtual de Windows.
@@ -195,6 +248,11 @@ impl Input {
             }
             Ev::Kd { code, key } => self.key(&code, &key, false),
             Ev::Ku { code, key } => self.key(&code, &key, true),
+            Ev::Ch { ch } => {
+                for u in char_units(&ch) {
+                    win::send(&[win::key(0, u, false, false, true), win::key(0, u, false, true, true)]);
+                }
+            }
             Ev::Combo { codes } => {
                 let codes: Vec<String> = codes.into_iter().take(6).collect();
                 for c in &codes { self.key(c, "", false); }
@@ -291,6 +349,39 @@ mod tests {
         // Tamaño desconocido (p. ej. captura reducida): el principal.
         assert_eq!(pick_rect(&mons, Some(a), 800.0, 600.0), Some(a));
         assert_eq!(pick_rect(&[], None, 800.0, 600.0), None);
+    }
+
+    #[test]
+    fn remote_cannot_grant_itself() {
+        let t0 = Instant::now();
+        let mut i = Input::default();
+        assert!(i.set_perms(true, false, t0).is_ok()); // el cliente acepta: aún no hubo acciones remotas
+        i.rect = Some(Rect { x: 0.0, y: 0.0, w: 10.0, h: 10.0 });
+        i.remote(Ev::Wheel { dx: 0.0, dy: 0.0 }, t0);
+        // Justo después de una acción remota: dar archivos se rechaza, quitar control se acepta.
+        assert_eq!(i.set_perms(true, true, t0 + Duration::from_millis(100)), Err("remote"));
+        assert!(!i.files);
+        assert!(i.set_perms(false, false, t0 + Duration::from_millis(100)).is_ok());
+        assert!(!i.control);
+        // Sin control, los eventos remotos no cuentan como acciones (no se aplican).
+        i.remote(Ev::Wheel { dx: 0.0, dy: 0.0 }, t0 + Duration::from_millis(200));
+        // Pasado el tiempo de espera, el cliente puede volver a dar permisos.
+        assert!(i.set_perms(true, true, t0 + GRANT_COOLDOWN + Duration::from_millis(1)).is_ok());
+        i.end();
+        assert!(!i.control && !i.files && i.rect.is_none());
+    }
+
+    #[test]
+    fn typed_characters() {
+        assert_eq!(char_units("ñ"), vec![0x00f1]);
+        assert_eq!(char_units("Á"), vec![0x00c1]);
+        assert_eq!(char_units("@"), vec![0x0040]);
+        assert_eq!(char_units("😀"), vec![0xd83d, 0xde00]);
+        assert!(char_units("ab").is_empty());
+        assert!(char_units("").is_empty());
+        assert!(char_units("\n").is_empty()); // control: nada
+        let e: Ev = serde_json::from_str(r#"{"k":"ch","ch":"ñ"}"#).unwrap();
+        assert!(matches!(e, Ev::Ch { .. }));
     }
 
     #[test]

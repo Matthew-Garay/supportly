@@ -1,0 +1,40 @@
+name: Compilar Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Pruebas
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+      - name: Compilar instalador y portable
+        run: npx tauri build
+      - name: Preparar archivos
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist-ci | Out-Null
+          Copy-Item src-tauri/target/release/supportly.exe dist-ci/Supportly-portable.exe
+          Copy-Item (Get-Item src-tauri/target/release/bundle/nsis/*-setup.exe) dist-ci/Supportly-Instalador.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Supportly-Windows
+          path: dist-ci/*
+          if-no-files-found: error
