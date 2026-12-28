@@ -5,6 +5,8 @@ contraseña; la otra los escribe y, si la primera acepta, ve y controla su panta
 
 Sin cuentas, sin servidor propio, sin abrir puertos y sin telemetría. Instalador de ~1,7 MB.
 
+**Descargar:** https://matthew-garay.github.io/supportly/ (o en [Releases](https://github.com/Matthew-Garay/supportly/releases/latest)).
+
 ## Usarlo
 
 **Quien recibe ayuda**

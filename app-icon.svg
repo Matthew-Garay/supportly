@@ -1,5 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <rect width="1024" height="1024" rx="220" fill="#0E3B43"/>
-  <!-- rayo: conectar al instante -->
-  <path d="M590 130 L 300 560 L 490 560 L 420 894 L 730 430 L 535 430 Z" fill="#F5C542" stroke="#F5C542" stroke-width="28" stroke-linejoin="round"/>
+  <rect width="1024" height="1024" rx="230" fill="#2A1538"/>
+  <!-- tu pantalla (detrás) -->
+  <rect x="196" y="214" width="440" height="350" rx="64" fill="none" stroke="#C2B0D2" stroke-width="52"/>
+  <!-- la pantalla del cliente (delante) -->
+  <rect x="388" y="430" width="440" height="350" rx="64" fill="#FF8A2B"/>
+  <!-- el cursor del técnico -->
+  <path d="M540 500 L540 712 L592 664 L630 748 L676 728 L638 646 L708 642 Z" fill="#2A1538" stroke="#2A1538" stroke-width="18" stroke-linejoin="round"/>
 </svg>

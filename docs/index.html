@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supportly: soporte remoto gratuito para Windows</title>
+<meta name="description" content="Ayuda a alguien en su PC a distancia: te dicta un código, lo escribes y ves su pantalla. Gratis, sin cuentas y de código abierto.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --plum: #2A1538; --plum-2: #3D2150; --lilac: #C2B0D2; --orange: #FF8A2B; --mint: #14A97C;
+    --bg: #F6F3F9; --ink: #1E1427; --muted: #6B5F78; --line: #E3DCEB;
+    font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); line-height: 1.55;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a { color: inherit; }
+  .wrap { max-width: 62rem; margin: 0 auto; padding: 0 1.5rem; }
+  header { background: var(--plum); color: #F6F0FA; }
+  nav { display: flex; align-items: center; gap: .6rem; padding: 1.2rem 0; font-weight: 700; font-size: 1.1rem; }
+  nav img { width: 2rem; height: 2rem; }
+  nav a { margin-left: auto; font-weight: 500; font-size: .95rem; color: var(--lilac); }
+  .hero { display: grid; grid-template-columns: 1.2fr 1fr; gap: 3rem; align-items: center; padding: 3rem 0 4rem; }
+  h1 { font-size: clamp(2rem, 4.5vw, 3rem); line-height: 1.1; margin: 0 0 1rem; }
+  .lead { color: var(--lilac); font-size: 1.15rem; margin: 0 0 2rem; max-width: 32rem; }
+  .dl { display: flex; flex-wrap: wrap; gap: .75rem; }
+  .btn { display: inline-flex; flex-direction: column; padding: .85rem 1.4rem; border-radius: 10px; text-decoration: none; font-weight: 700; }
+  .btn small { font-weight: 400; font-size: .82rem; opacity: .85; }
+  .btn.main { background: var(--orange); color: var(--plum); }
+  .btn.main:hover { background: #FF9D4D; }
+  .btn.alt { border: 1px solid #553071; color: #F6F0FA; }
+  .btn.alt:hover { background: var(--plum-2); }
+  .req { margin-top: 1rem; font-size: .88rem; color: var(--lilac); }
+  /* La pieza que explica la app: el código que se dicta */
+  .demo { background: var(--plum-2); border: 1px solid #553071; border-radius: 16px; padding: 1.6rem; }
+  .demo p { margin: 0 0 .4rem; color: var(--lilac); font-size: .9rem; }
+  .code { display: flex; gap: .45rem; margin-bottom: 1.2rem; font-family: Consolas, ui-monospace, monospace; }
+  .code span { font-size: 1.9rem; font-weight: 700; padding: .45rem .6rem; border-radius: 8px; background: var(--plum); box-shadow: inset 0 -3px 0 var(--orange); }
+  .pass { font-family: Consolas, ui-monospace, monospace; font-size: 1.5rem; font-weight: 700; letter-spacing: .14em; }
+  main section { padding: 3.5rem 0 0; }
+  h2 { font-size: 1.6rem; margin: 0 0 1.2rem; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; padding: 0; margin: 0; list-style: none; counter-reset: s; }
+  .steps li { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 1.2rem; counter-increment: s; }
+  .steps li::before { content: counter(s); display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--orange); color: var(--plum); font-weight: 700; margin-bottom: .7rem; }
+  .steps strong { display: block; margin-bottom: .2rem; }
+  .steps p, .facts p { margin: 0; color: var(--muted); }
+  .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4rem 2.5rem; }
+  .facts strong { display: block; }
+  .note { background: #fff; border-left: 4px solid var(--orange); border-radius: 8px; padding: 1rem 1.2rem; color: var(--muted); }
+  .note strong { color: var(--ink); }
+  footer { margin-top: 4rem; padding: 2rem 0; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+  :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
+  @media (max-width: 760px) {
+    .hero, .steps, .facts { grid-template-columns: 1fr; }
+    .hero { gap: 2rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <nav><img src="icon.svg" alt="">Supportly<a href="https://github.com/Matthew-Garay/supportly">Código fuente</a></nav>
+    <div class="hero">
+      <div>
+        <h1>Ayuda a alguien en su PC, aunque esté lejos.</h1>
+        <p class="lead">La otra persona te dicta un código, tú lo escribes y ves su pantalla. Gratis, sin cuentas y de código abierto.</p>
+        <div class="dl">
+          <a class="btn main" href="https://github.com/Matthew-Garay/supportly/releases/latest/download/Supportly-Instalador.exe">Descargar para Windows<small>Instalador, 1,7 MB</small></a>
+          <a class="btn alt" href="https://github.com/Matthew-Garay/supportly/releases/latest/download/Supportly-portable.exe">Versión portable<small>Sin instalar, 6,6 MB</small></a>
+        </div>
+        <p class="req">Windows 10 u 11 de 64 bits. Los dos equipos necesitan Supportly. <a href="https://github.com/Matthew-Garay/supportly/releases">Todas las versiones</a></p>
+      </div>
+      <div class="demo" aria-label="Ejemplo de lo que ve quien recibe ayuda">
+        <p>Código</p>
+        <div class="code"><span>482</span><span>913</span><span>075</span></div>
+        <p>Contraseña de un solo uso</p>
+        <div class="pass">gxxdqg</div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="como">
+    <h2 id="como">Cómo funciona</h2>
+    <ol class="steps">
+      <li><strong>Los dos abren Supportly</strong><p>Quien necesita ayuda ve su código de 9 números y una contraseña.</p></li>
+      <li><strong>Te dicta los datos</strong><p>Por teléfono o por mensaje. Tú los escribes y pulsas Conectar.</p></li>
+      <li><strong>Acepta y le ayudas</strong><p>Ve tu nombre, pulsa Permitir y ya puedes ver y usar su pantalla.</p></li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="seguro">
+    <h2 id="seguro">Pensado para que sea seguro</h2>
+    <div class="facts">
+      <p><strong>La contraseña nunca viaja por internet.</strong>Los equipos la comprueban entre ellos sin enviarla, y cambia después de cada sesión.</p>
+      <p><strong>Nadie entra sin permiso.</strong>Siempre aparece un aviso con el nombre de quien llama y una advertencia contra estafas.</p>
+      <p><strong>Tú decides qué puede hacer.</strong>Puedes quitarle el ratón y el teclado o los archivos en cualquier momento, o cortar la sesión.</p>
+      <p><strong>Conexión directa y cifrada.</strong>La imagen va de un equipo al otro. Sin cuentas, sin registro y sin telemetría.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="aviso">
+    <h2 id="aviso">La primera vez que lo abras</h2>
+    <p class="note"><strong>Windows puede mostrar «Windows protegió su PC».</strong> Pasa con los programas nuevos que aún no tienen firma digital de pago.
+      Pulsa <strong>Más información</strong> y luego <strong>Ejecutar de todas formas</strong>. Descarga Supportly solo desde esta página.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Supportly es software libre con licencia MIT. Funciona en Windows; Android, macOS y Linux están en camino.</div>
+</footer>
+</body>
+</html>
