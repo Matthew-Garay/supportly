@@ -6,6 +6,9 @@ const APP = { name: 'Supportly', prefix: 'supportly-v1-' };
 const PROTOCOL = 2; // 2: SPAKE2 + huellas DTLS
 const PASS_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789'; // sin 0/o, 1/l/i
 
+// En Android (fase 3A) Supportly solo sirve para ayudar: no comparte la pantalla del teléfono.
+const IS_ANDROID = /Android/i.test(navigator.userAgent);
+
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 const $ = (s) => document.querySelector(s);
 
@@ -99,7 +102,7 @@ function connectNetwork() {
   setNet('wait', 'Conectando con la red…');
   peer = new Peer(APP.prefix + config.id, { ...NETWORK.peer, config: { iceServers: NETWORK.iceServers }, debug: 1 });
 
-  peer.on('open', () => { retryDelay = 1000; idTakenCount = 0; setNet('on', 'Listo para recibir una conexión'); });
+  peer.on('open', () => { retryDelay = 1000; idTakenCount = 0; setNet('on', IS_ANDROID ? 'Listo para conectar' : 'Listo para recibir una conexión'); });
   peer.on('connection', handleIncoming);
   peer.on('call', handleIncomingCall);
   peer.on('disconnected', () => {
@@ -156,6 +159,7 @@ function registerFailure() {
 // Saludo: hello (SPAKE2 del técnico) -> pake (SPAKE2 del cliente) -> confirm del técnico -> confirm del cliente.
 // La contraseña no viaja. Si la firma de las huellas DTLS no cuadra, cuenta como intento fallido.
 function handleIncoming(conn) {
+  if (IS_ANDROID) { conn.on('open', () => deny(conn, 'unsupported')); return; }
   if (session) { conn.on('open', () => deny(conn, 'busy')); return; }
   session = { role: 'host', conn, name: '', accepted: false, authed: false };
   const s = session;
@@ -525,6 +529,7 @@ const DENIED = {
   pass: 'La contraseña no es correcta. Pídela otra vez: cambia después de cada sesión.',
   rejected: 'La otra persona rechazó la conexión.',
   busy: 'Ese equipo ya está en otra sesión.',
+  unsupported: 'Ese equipo no puede recibir ayuda todavía.',
   locked: 'Demasiados intentos fallidos. Ese equipo no acepta conexiones durante 5 minutos.',
   capture: 'La otra persona no compartió su pantalla.',
   timeout: 'La conexión tardó demasiado. Inténtalo de nuevo.',
@@ -651,6 +656,7 @@ function enterTechSession() {
   $('#sess-chat-log').textContent = '';
   $('#sess-chat').hidden = true;
   $('#chat-badge').hidden = true;
+  resetZoom();
   applyTechPerms();
   setView('session');
   startTimer('#sess-timer');
@@ -662,7 +668,7 @@ const video = $('#remote');
 video.addEventListener('playing', () => { $('#stage-msg').hidden = true; });
 
 // Punto del vídeo en 0..1 (descontando las franjas de object-fit: contain).
-function videoPoint(e) {
+function videoPoint(e, clamp = e.pointerId !== undefined && video.hasPointerCapture(e.pointerId)) {
   const r = video.getBoundingClientRect();
   const vw = video.videoWidth, vh = video.videoHeight;
   if (!vw || !vh) return null;
@@ -671,7 +677,7 @@ function videoPoint(e) {
   let x = (e.clientX - (r.left + (r.width - w) / 2)) / w;
   let y = (e.clientY - (r.top + (r.height - h) / 2)) / h;
   if (x < 0 || y < 0 || x > 1 || y > 1) {
-    if (!video.hasPointerCapture(e.pointerId)) return null; // durante un arrastre se pega al borde
+    if (!clamp) return null; // durante un arrastre se pega al borde
     x = Math.min(1, Math.max(0, x));
     y = Math.min(1, Math.max(0, y));
   }
@@ -689,7 +695,7 @@ function flushMove() {
   lastMoveAt = performance.now();
 }
 video.addEventListener('pointermove', (e) => {
-  if (!canControl()) return;
+  if (e.pointerType === 'touch' || !canControl()) return;
   const p = videoPoint(e);
   if (!p) return;
   pendingMove = p;
@@ -699,7 +705,7 @@ video.addEventListener('pointermove', (e) => {
 });
 video.addEventListener('pointerdown', (e) => {
   video.focus();
-  if (!canControl()) return;
+  if (e.pointerType === 'touch' || !canControl()) return;
   const p = videoPoint(e);
   if (!p) return;
   e.preventDefault();
@@ -708,7 +714,7 @@ video.addEventListener('pointerdown', (e) => {
   sendIn({ k: 'down', b: e.button, ...p });
 });
 video.addEventListener('pointerup', (e) => {
-  if (!canControl()) return;
+  if (e.pointerType === 'touch' || !canControl()) return;
   const p = videoPoint(e) || lastSent;
   if (moveTimer) { clearTimeout(moveTimer); moveTimer = null; pendingMove = null; }
   sendIn({ k: 'up', b: e.button, ...p });
@@ -720,6 +726,89 @@ video.addEventListener('wheel', (e) => {
   const f = e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? 400 : 1.2;
   sendIn({ k: 'wheel', dx: e.deltaX * f, dy: e.deltaY * f });
 }, { passive: false });
+
+// ---------------------------------------------------------------- gestos táctiles (teléfono)
+// Zoom y desplazamiento locales de la imagen; videoPoint usa getBoundingClientRect, que ya incluye
+// la transformación, así que el punto enviado al PC sigue siendo exacto.
+const zoom = { s: 1, x: 0, y: 0 };
+function applyZoom() {
+  const r = video.parentElement.getBoundingClientRect();
+  zoom.s = Math.min(5, Math.max(1, zoom.s));
+  if (zoom.s === 1) { zoom.x = 0; zoom.y = 0; }
+  zoom.x = Math.min(0, Math.max(r.width * (1 - zoom.s), zoom.x));
+  zoom.y = Math.min(0, Math.max(r.height * (1 - zoom.s), zoom.y));
+  video.style.transform = zoom.s === 1 ? '' : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})`;
+}
+function resetZoom() { zoom.s = 1; applyZoom(); }
+
+let touchLast = null;
+function touchPoint(a, clamp) { return videoPoint({ clientX: a.x, clientY: a.y }, clamp); }
+const gestures = window.Gestures.create({}, (a) => {
+  if (a.type === 'zoom') {
+    const r = video.parentElement.getBoundingClientRect();
+    const cx = a.cx - r.left, cy = a.cy - r.top;
+    const s = Math.min(5, Math.max(1, zoom.s * a.scale));
+    const k = s / zoom.s;
+    zoom.x = cx - (cx - zoom.x) * k;
+    zoom.y = cy - (cy - zoom.y) * k;
+    zoom.s = s;
+    applyZoom();
+    return;
+  }
+  if (a.type === 'pan') { zoom.x += a.dx; zoom.y += a.dy; applyZoom(); return; }
+  if (a.type === 'hold') { if (navigator.vibrate) navigator.vibrate(25); return; }
+  if (!canControl()) return;
+  if (a.type === 'wheel') { sendIn({ k: 'wheel', dx: a.dx * 3, dy: a.dy * 3 }); return; }
+  const dragging = a.type === 'drag' || a.type === 'release';
+  const p = touchPoint(a, dragging) || (dragging ? touchLast : null);
+  if (!p) return;
+  touchLast = p;
+  if (a.type === 'click') {
+    sendIn({ k: 'move', ...p });
+    sendIn({ k: 'down', b: 0, ...p });
+    sendIn({ k: 'up', b: 0, ...p });
+  } else if (a.type === 'press') {
+    sendIn({ k: 'move', ...p });
+    sendIn({ k: 'down', b: a.b, ...p });
+  } else if (a.type === 'drag') {
+    sendIn({ k: 'move', ...p });
+  } else if (a.type === 'release') {
+    sendIn({ k: 'up', b: a.b, ...p });
+  }
+});
+video.addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'touch') return;
+  e.preventDefault();
+  gestures.down(e.pointerId, e.clientX, e.clientY);
+});
+video.addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') gestures.move(e.pointerId, e.clientX, e.clientY); });
+video.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') gestures.up(e.pointerId, e.clientX, e.clientY); });
+video.addEventListener('pointercancel', (e) => { if (e.pointerType === 'touch') gestures.cancel(); });
+window.addEventListener('resize', applyZoom);
+
+// ---------------------------------------------------------------- teclado del teléfono
+// Campo oculto: se compara con lo anterior para enviar lo escrito (también lo que cambia el autocorrector)
+// y Retroceso por cada carácter borrado.
+const kbd = $('#kbd-sink');
+let kbdPrev = '';
+const tapKey = (code) => { sendIn({ k: 'kd', code, key: code }); sendIn({ k: 'ku', code, key: code }); };
+$('#btn-kbd').addEventListener('click', () => { kbd.value = ''; kbdPrev = ''; kbd.focus(); });
+kbd.addEventListener('input', () => {
+  const v = kbd.value;
+  let i = 0;
+  while (i < v.length && i < kbdPrev.length && v[i] === kbdPrev[i]) i++;
+  if (canControl()) {
+    for (let n = kbdPrev.length - i; n > 0; n--) tapKey('Backspace');
+    for (const ch of v.slice(i)) sendIn({ k: 'ch', ch });
+  }
+  kbdPrev = v;
+});
+kbd.addEventListener('keydown', (e) => {
+  if (!canControl()) return;
+  if (e.key === 'Enter') { e.preventDefault(); tapKey('Enter'); kbd.value = ''; kbdPrev = ''; }
+  else if (e.key === 'Backspace' && !kbd.value) { e.preventDefault(); tapKey('Backspace'); }
+});
+kbd.addEventListener('blur', () => { kbd.value = ''; kbdPrev = ''; });
 
 const heldKeys = new Set();
 const typingInUI = (e) => e.target && (e.target.tagName === 'INPUT' || e.target.closest('dialog,.menu'));
@@ -842,6 +931,8 @@ async function endSession(reason) {
     renderIdentity();
   } else {
     video.srcObject = null;
+    gestures.cancel();
+    resetZoom();
     if (document.body.classList.contains('fullscreen')) await setFullscreen(false);
     $('#btn-connect').disabled = false;
   }
@@ -929,6 +1020,7 @@ $('.me').addEventListener('toggle', () => { $('#set-name').value = config.name; 
 
 (async function init() {
   document.querySelectorAll('.app-name').forEach((el) => { el.textContent = APP.name; });
+  if (IS_ANDROID) document.body.classList.add('android');
   config = await invoke('load_config');
   if (!/^\d{9}$/.test(config.id)) config = await invoke('save_config', { config: { ...config, id: genId() } });
   password = genPassword();

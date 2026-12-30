@@ -281,3 +281,26 @@ dialog p { color: var(--muted); margin: .7rem 0 1rem; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 /* Con el chat abierto, la barra se centra sobre la imagen y no encima del chat */
 .stage:has(#sess-chat:not([hidden])) .bar { left: calc(50% - 9.5rem); max-width: calc(100% - 20.2rem); }
+
+/* ---------- Android: el teléfono solo ayuda (fase 3A) ---------- */
+.mobile-only { display: none; }
+.android .mobile-only { display: inline-flex; }
+.kbd-sink { position: fixed; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; pointer-events: none; }
+.android #btn-full { display: none; }
+.android #remote { touch-action: none; transform-origin: 0 0; }
+.android .home { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; grid-template-areas: "mine" "take" "status"; }
+.android .mine { padding: .9rem 1.2rem; overflow: visible; }
+.android .mine > :not(.brand):not(.mine-foot), .android .mine-foot > :not(.me) { display: none; }
+.android .brand { margin-bottom: .6rem; }
+.android .mine-foot { padding-top: 0; margin-top: 0; }
+.android .me { border-top: 0; padding-top: 0; }
+.android .take { padding: 1.4rem 1.2rem; }
+.android .connect { grid-template-columns: 1fr; }
+.android .secure { display: none; }
+.android .bar { padding-left: .7rem; }
+.android .bar-who strong { max-width: 7rem; }
+/* Android dibuja la app bajo la barra de estado y la de navegación */
+.android .mine { padding-top: max(.9rem, env(safe-area-inset-top)); }
+.android .status { padding-bottom: max(.45rem, env(safe-area-inset-bottom)); }
+.android .bar { top: max(.6rem, env(safe-area-inset-top)); }
+.android .chat.side { padding-bottom: env(safe-area-inset-bottom); }
