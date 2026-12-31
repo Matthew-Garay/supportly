@@ -1,11 +1,18 @@
+<div align="center">
+
+<img src="app-icon.svg" alt="Logo de Supportly" width="88">
+
 # Supportly
 
-Soporte remoto para Windows, gratuito y de código abierto (MIT). Una persona dicta un código y una
-contraseña; la otra los escribe y, si la primera acepta, ve y controla su pantalla.
+**Soporte remoto para Windows, gratuito y de código abierto. Una persona dicta un código y una contraseña; la otra los escribe y, si la primera acepta, ve y controla su pantalla.**
 
-Sin cuentas, sin servidor propio, sin abrir puertos y sin telemetría. Instalador de ~1,7 MB.
+Windows &nbsp;·&nbsp; Tauri y Rust &nbsp;·&nbsp; WebRTC cifrado &nbsp;·&nbsp; Sin cuentas ni telemetría
 
-**Descargar:** https://matthew-garay.github.io/supportly/ (o en [Releases](https://github.com/Matthew-Garay/supportly/releases/latest)).
+[Descargar](https://matthew-garay.github.io/supportly/) · [Versiones](https://github.com/Matthew-Garay/supportly/releases/latest)
+
+</div>
+
+<br>
 
 ## Usarlo
 
@@ -83,4 +90,22 @@ portable.
 
 ## Licencia
 
-MIT. Incluye PeerJS (MIT) y las fuentes Atkinson Hyperlegible (SIL Open Font License).
+[MIT](LICENSE). Incluye PeerJS (MIT) y las fuentes Atkinson Hyperlegible (SIL Open Font License).
+
+## Contacto
+
+<div align="center">
+
+<a href="https://matthew-garay.github.io/supportly/" title="Página del proyecto"><img src="assets/contact/web.svg" alt="Página del proyecto" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://github.com/Matthew-Garay" title="GitHub"><img src="assets/contact/github.svg" alt="GitHub" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="https://www.linkedin.com/in/matthewgarayperez/" title="LinkedIn"><img src="assets/contact/linkedin.svg" alt="LinkedIn" width="52" height="52"></a>&nbsp;&nbsp;&nbsp;&nbsp;<a href="mailto:1911.garay.perez@gmail.com" title="Gmail"><img src="assets/contact/gmail.svg" alt="Gmail" width="52" height="52"></a>
+
+</div>
+
+<br>
+
+---
+
+<div align="center">
+
+<sub><b>Supportly</b> &nbsp;·&nbsp; Versión 0.1.0 &nbsp;·&nbsp; <a href="LICENSE">Licencia MIT</a></sub>
+
+</div>
