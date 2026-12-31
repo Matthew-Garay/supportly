@@ -34,6 +34,12 @@ Windows &nbsp;·&nbsp; Tauri y Rust &nbsp;·&nbsp; WebRTC cifrado &nbsp;·&nbsp;
 
 La interfaz sigue el tema claro u oscuro de Windows.
 
+**Desde Android (para ayudar)**
+Instala `Supportly-Android.apk` (Android 7 o superior). El teléfono solo puede ayudar: no comparte su
+pantalla todavía. En la sesión: toque = clic, mantener = clic derecho, mantener y arrastrar = arrastrar,
+dos dedos = rueda, pellizcar = acercar la imagen. El botón *Teclado* abre el teclado del teléfono
+(ñ, acentos, borrar y Enter).
+
 ## Seguridad
 
 - **La contraseña nunca viaja.** Los dos equipos ejecutan SPAKE2 (curva Ed25519, crate `spake2`)
@@ -80,9 +86,11 @@ Requisitos: Rust estable, Node.js 20+, y en Windows las Build Tools de Visual St
 
 ```
 npm ci
-npm test              # pruebas de Rust (SPAKE2, permisos, teclado, monitores, nombres de archivo)
+npm test              # gestos táctiles (node) y pruebas de Rust (SPAKE2, permisos, teclado, monitores, archivos)
 npx tauri build       # src-tauri/target/release/supportly.exe y el instalador en bundle/nsis
 node tools/e2e.mjs src-tauri/target/debug/supportly.exe capturas   # prueba completa con dos ventanas (tras cargo build)
+npx tauri android build --apk --target aarch64 armv7 x86_64   # APK (necesita SDK, NDK y keystore.properties propio)
+node tools/e2e-android.mjs src-tauri/target/debug/supportly.exe   # emulador como técnico contra Windows (ver cabecera)
 ```
 
 GitHub Actions compila en cada envío a `main` y publica como artefactos el instalador y la versión

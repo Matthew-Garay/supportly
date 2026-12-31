@@ -55,3 +55,13 @@ Anota en cada punto: ✅, ❌ (con lo que pasó) o "no aplica".
 35. El instalador funciona en un Windows 10 y en un Windows 11 sin nada instalado.
 36. La versión portable abre sin instalar.
 37. Anota el aviso de SmartScreen que aparece (esperado: "editor desconocido").
+
+## 9. Desde el celular (Android ayuda a un PC)
+38. Instalar `Supportly-Android.apk`; abre sin cerrarse y dice "Listo para conectar".
+39. Conectar a un PC con código y contraseña: el PC ve el aviso y, al permitir, el celular ve la pantalla.
+40. Toque = clic donde se toca; mantener = clic derecho; mantener y arrastrar mueve una ventana.
+41. Dos dedos arriba/abajo desplazan una página; pellizcar acerca la imagen y los toques siguen cayendo bien.
+42. Botón Teclado: escribir `ñ á ü @` en el Bloc de notas del PC; borrar y Enter funcionan.
+43. Girar el teléfono durante la sesión: la imagen se reajusta y los toques siguen exactos.
+44. Intentar conectarse desde un PC al código del celular: sale "Ese equipo no puede recibir ayuda todavía".
+

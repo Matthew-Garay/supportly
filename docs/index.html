@@ -46,6 +46,7 @@
   .steps p, .facts p { margin: 0; color: var(--muted); }
   .facts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.4rem 2.5rem; }
   .facts strong { display: block; }
+  .note + .note { margin-top: 1rem; }
   .note { background: #fff; border-left: 4px solid var(--orange); border-radius: 8px; padding: 1rem 1.2rem; color: var(--muted); }
   .note strong { color: var(--ink); }
   footer { margin-top: 4rem; padding: 2rem 0; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
@@ -67,8 +68,9 @@
         <div class="dl">
           <a class="btn main" href="https://github.com/Matthew-Garay/supportly/releases/latest/download/Supportly-Instalador.exe">Descargar para Windows<small>Instalador, 1,7 MB</small></a>
           <a class="btn alt" href="https://github.com/Matthew-Garay/supportly/releases/latest/download/Supportly-portable.exe">Versión portable<small>Sin instalar, 6,6 MB</small></a>
+          <a class="btn alt" href="https://github.com/Matthew-Garay/supportly/releases/latest/download/Supportly-Android.apk">Android, para ayudar<small>Controla un PC desde el celular</small></a>
         </div>
-        <p class="req">Windows 10 u 11 de 64 bits. Los dos equipos necesitan Supportly. <a href="https://github.com/Matthew-Garay/supportly/releases">Todas las versiones</a></p>
+        <p class="req">Windows 10 u 11 de 64 bits, o Android 7 o superior para ayudar desde el celular. Los dos equipos necesitan Supportly. <a href="https://github.com/Matthew-Garay/supportly/releases">Todas las versiones</a></p>
       </div>
       <div class="demo" aria-label="Ejemplo de lo que ve quien recibe ayuda">
         <p>Código</p>
@@ -104,11 +106,13 @@
     <h2 id="aviso">La primera vez que lo abras</h2>
     <p class="note"><strong>Windows puede mostrar «Windows protegió su PC».</strong> Pasa con los programas nuevos que aún no tienen firma digital de pago.
       Pulsa <strong>Más información</strong> y luego <strong>Ejecutar de todas formas</strong>. Descarga Supportly solo desde esta página.</p>
+    <p class="note"><strong>En Android</strong>, el teléfono pedirá permiso para instalar apps de fuera de Play Store: acéptalo para tu navegador o tu app de archivos.
+      En la sesión: toca para hacer clic, mantén pulsado para el clic derecho, mantén y arrastra para mover, desliza con dos dedos para la rueda y pellizca para acercar.</p>
   </section>
 </main>
 
 <footer>
-  <div class="wrap">Supportly es software libre con licencia MIT. Funciona en Windows; Android, macOS y Linux están en camino.</div>
+  <div class="wrap">Supportly es software libre con licencia MIT. Funciona en Windows y, para ayudar, en Android. Recibir ayuda en Android, macOS y Linux está en camino.</div>
 </footer>
 </body>
 </html>
